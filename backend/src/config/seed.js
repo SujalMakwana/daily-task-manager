@@ -26,9 +26,9 @@ async function seedDatabase({ reset = false } = {}) {
   // Ensure one default Admin user exists
   const userCount = await User.countDocuments();
   if (userCount === 0) {
-    const adminName = process.env.ADMIN_NAME || "Alex Morgan";
-    const adminEmail = (process.env.ADMIN_EMAIL || "alex@acme.org").toLowerCase().trim();
-    const adminPassword = process.env.ADMIN_PASSWORD || "admin123";
+    const adminName = process.env.ADMIN_NAME;
+    const adminEmail = (process.env.ADMIN_EMAIL).toLowerCase().trim();
+    const adminPassword = process.env.ADMIN_PASSWORD;
     const hashedPassword = await bcrypt.hash(adminPassword, 10);
 
     await User.create({
