@@ -19,12 +19,20 @@ import {
 
 interface SidebarProps {
   todayTotalFormatted?: string;
+  mobileOpen?: boolean;
+  onMobileOpenChange?: (open: boolean) => void;
 }
 
-export function Sidebar({ todayTotalFormatted = "0m" }: SidebarProps) {
+export function Sidebar({
+  todayTotalFormatted = "0m",
+  mobileOpen: controlledMobileOpen,
+  onMobileOpenChange,
+}: SidebarProps) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [internalMobileOpen, setInternalMobileOpen] = useState(false);
+  const mobileOpen = controlledMobileOpen ?? internalMobileOpen;
+  const setMobileOpen = onMobileOpenChange ?? setInternalMobileOpen;
 
   const navigation = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -56,35 +64,49 @@ export function Sidebar({ todayTotalFormatted = "0m" }: SidebarProps) {
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed lg:static top-0 bottom-0 left-0 z-30 flex flex-col bg-slate-900 text-slate-200 border-r border-slate-800 transition-all duration-300 ${
-          collapsed ? "lg:w-18" : "lg:w-64"
+        className={`fixed lg:static top-0 bottom-0 left-0 z-40 flex flex-col bg-slate-900 text-slate-200 border-r border-slate-800 transition-all duration-300 ${
+          collapsed ? "lg:w-20" : "lg:w-64"
         } ${mobileOpen ? "translate-x-0 w-64" : "-translate-x-full lg:translate-x-0"}`}
       >
         {/* Workspace Brand Header */}
-        <div className="h-14 flex items-center justify-between px-4 border-b border-slate-800">
+        <div
+          className={`h-14 flex items-center border-b border-slate-800 ${
+            collapsed ? "px-4 justify-between lg:px-2 lg:justify-center lg:gap-1" : "px-4 justify-between"
+          }`}
+        >
           <Link
             href="/tasks"
-            className="flex items-center gap-3 overflow-hidden focus:outline-none"
+            className="flex items-center gap-3 min-w-0 focus:outline-none"
             onClick={() => setMobileOpen(false)}
           >
             <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shrink-0 shadow-md">
               <CheckCircle className="w-5 h-5 text-white" />
             </div>
-            {!collapsed && (
-              <div className="flex flex-col truncate">
-                <span className="font-bold text-sm tracking-tight text-white truncate">
-                  Jira Tasks
-                </span>
-                <span className="text-[10px] text-slate-400 font-medium">Daily Management</span>
-              </div>
-            )}
+            <div className={`flex flex-col min-w-0 ${collapsed ? "lg:hidden" : ""}`}>
+              <span className="font-bold text-sm tracking-tight text-white truncate">
+                Daily Tasks
+              </span>
+              <span className="text-[10px] text-slate-400 font-medium truncate">
+                Task &amp; Time Tracker
+              </span>
+            </div>
           </Link>
+
+          {/* Mobile close button */}
+          <button
+            onClick={() => setMobileOpen(false)}
+            className="lg:hidden p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition-colors shrink-0"
+            aria-label="Close menu"
+          >
+            <X className="w-4 h-4" />
+          </button>
 
           {/* Desktop collapse toggle */}
           <button
             onClick={() => setCollapsed(!collapsed)}
-            className="hidden lg:flex p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="hidden lg:flex p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition-colors shrink-0"
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
           </button>
@@ -106,35 +128,39 @@ export function Sidebar({ todayTotalFormatted = "0m" }: SidebarProps) {
                   isActive
                     ? "bg-blue-600 text-white font-semibold shadow-sm"
                     : "text-slate-300 hover:text-white hover:bg-slate-800/80"
-                } ${collapsed ? "justify-center" : ""}`}
+                } ${collapsed ? "lg:justify-center lg:px-2" : ""}`}
               >
                 <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-white" : "text-slate-400"}`} />
-                {!collapsed && <span className="truncate">{item.name}</span>}
+                <span className={`truncate ${collapsed ? "lg:hidden" : ""}`}>{item.name}</span>
               </Link>
             );
           })}
         </nav>
 
         {/* Daily Time Stat Widget in Sidebar */}
-        {!collapsed && (
-          <div className="p-3 mx-2 mb-3 bg-slate-800/60 rounded-xl border border-slate-700/60 text-xs">
-            <div className="flex items-center justify-between text-slate-400 mb-1">
-              <span>Today&apos;s Time</span>
-              <span className="text-[10px] text-blue-400 font-mono font-semibold">Active</span>
-            </div>
-            <div className="text-lg font-bold text-white tracking-tight">{todayTotalFormatted}</div>
-            <div className="mt-1.5 h-1.5 w-full bg-slate-700 rounded-full overflow-hidden">
-              <div className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full w-3/4"></div>
-            </div>
+        <div
+          className={`p-3 mx-2 mb-3 bg-slate-800/60 rounded-xl border border-slate-700/60 text-xs ${
+            collapsed ? "lg:hidden" : ""
+          }`}
+        >
+          <div className="flex items-center justify-between text-slate-400 mb-1">
+            <span>Today&apos;s Time</span>
+            <span className="text-[10px] text-blue-400 font-mono font-semibold">Active</span>
           </div>
-        )}
+          <div className="text-lg font-bold text-white tracking-tight">{todayTotalFormatted}</div>
+          <div className="mt-1.5 h-1.5 w-full bg-slate-700 rounded-full overflow-hidden">
+            <div className="h-full bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full w-3/4"></div>
+          </div>
+        </div>
 
         {/* Footer info */}
-        {!collapsed && (
-          <div className="p-3 border-t border-slate-800 text-[11px] text-slate-400 text-center">
-            Daily Task Management &bull; v1.0
-          </div>
-        )}
+        <div
+          className={`p-3 border-t border-slate-800 text-[11px] text-slate-400 text-center ${
+            collapsed ? "lg:hidden" : ""
+          }`}
+        >
+          Daily Task Management &bull; v1.0
+        </div>
       </aside>
     </>
   );

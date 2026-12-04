@@ -129,27 +129,6 @@ function LoginForm() {
           </button>
         </form>
 
-        {/* Quick Demo Logins */}
-        <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
-          <p className="font-semibold text-slate-600 dark:text-slate-400">Demo Accounts (Click to test):</p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => handleQuickLogin("alex@acme.org", "admin123")}
-              className="px-2.5 py-1 rounded bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-medium transition-colors cursor-pointer"
-            >
-              Admin: alex@acme.org
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickLogin("sarah@acme.org", "password123")}
-              className="px-2.5 py-1 rounded bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200 font-medium transition-colors cursor-pointer"
-            >
-              Member: sarah@acme.org
-            </button>
-          </div>
-        </div>
-
         <div className="text-center text-xs text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800">
           Don&apos;t have an account?{" "}
           <Link href="/register" className="text-blue-600 dark:text-blue-400 font-semibold hover:underline">

@@ -11,8 +11,13 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Jira Tasks - Daily Task & Time Management",
-  description: "Jira-like daily task management with Kanban, time tracking, and client analytics.",
+  title: "Daily Task & Time Management",
+  description: "Track your tasks and time with ease.",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: "/icon.svg",
+    apple: "/icon.svg",
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

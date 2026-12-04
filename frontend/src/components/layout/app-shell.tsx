@@ -21,6 +21,7 @@ export function AppShell({ children }: AppShellProps) {
   const [detailTaskId, setDetailTaskId] = useState<number | null>(null);
   const [todayTotalMinutes, setTodayTotalMinutes] = useState<number>(0);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Fetch current user and today's total time
   const fetchSessionAndStats = useCallback(async () => {
@@ -65,7 +66,11 @@ export function AppShell({ children }: AppShellProps) {
   return (
     <div className="flex h-screen overflow-hidden bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans">
       {/* Sidebar */}
-      <Sidebar todayTotalFormatted={formatMinutes(todayTotalMinutes)} />
+      <Sidebar
+        todayTotalFormatted={formatMinutes(todayTotalMinutes)}
+        mobileOpen={mobileMenuOpen}
+        onMobileOpenChange={setMobileMenuOpen}
+      />
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
@@ -74,6 +79,7 @@ export function AppShell({ children }: AppShellProps) {
           user={user}
           onOpenCreateTask={handleOpenCreate}
           onDataRefresh={handleDataRefresh}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
 
         {/* Scrollable Main View */}

@@ -15,6 +15,7 @@ import {
   Square,
   Sparkles,
   ChevronDown,
+  Menu,
 } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { useToast } from "@/components/ui/toast";
@@ -24,9 +25,10 @@ interface TopbarProps {
   user: SessionUser | null;
   onOpenCreateTask?: () => void;
   onDataRefresh?: () => void;
+  onOpenMobileMenu?: () => void;
 }
 
-export function Topbar({ user, onOpenCreateTask, onDataRefresh }: TopbarProps) {
+export function Topbar({ user, onOpenCreateTask, onDataRefresh, onOpenMobileMenu }: TopbarProps) {
   const router = useRouter();
   const { theme, setTheme, isDark } = useTheme();
   const { success, error, info } = useToast();
@@ -95,9 +97,18 @@ export function Topbar({ user, onOpenCreateTask, onDataRefresh }: TopbarProps) {
   };
 
   return (
-    <header className="h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-30 flex items-center justify-between px-4 sm:px-6 transition-colors">
-      <div className="flex items-center gap-4 flex-1 max-w-md">
-        <form onSubmit={handleSearchSubmit} className="relative w-full">
+    <header className="h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-30 flex items-center justify-between gap-2 px-3 sm:px-6 transition-colors">
+      <div className="flex items-center gap-2 sm:gap-4 flex-1 min-w-0 max-w-md">
+        {onOpenMobileMenu && (
+          <button
+            onClick={onOpenMobileMenu}
+            className="lg:hidden p-2 -ml-1 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+            aria-label="Open navigation menu"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+        )}
+        <form onSubmit={handleSearchSubmit} className="relative w-full min-w-0">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
@@ -130,10 +141,10 @@ export function Topbar({ user, onOpenCreateTask, onDataRefresh }: TopbarProps) {
         {onOpenCreateTask && (
           <button
             onClick={onOpenCreateTask}
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold px-2.5 sm:px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors cursor-pointer shrink-0"
           >
             <Plus className="w-4 h-4" />
-            <span>Create</span>
+            <span className="hidden sm:inline">Create</span>
           </button>
         )}
 
