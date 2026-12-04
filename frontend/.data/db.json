@@ -1,0 +1,525 @@
+{
+  "nextIds": {
+    "users": 3,
+    "clients": 37,
+    "modules": 21,
+    "tasks": 1,
+    "time_logs": 1,
+    "comments": 1,
+    "activities": 1
+  },
+  "tables": {
+    "users": [
+      {
+        "name": "Alex Morgan",
+        "email": "alex@acme.org",
+        "password": "$2b$10$F6QYaxITVkmhSe/B3vk8O.OspMiq7cwhaGTXpvyIqN84Gd7yOAKO2",
+        "role": "ADMIN",
+        "avatarUrl": null,
+        "id": 1,
+        "createdAt": "2026-12-04T06:20:06.527Z"
+      },
+      {
+        "name": "Sarah Chen",
+        "email": "sarah@acme.org",
+        "password": "$2b$10$YcH6mqefo13Sy7PUXUqHd.iQui6u2qHQ9HfYp0D/RzvFRxBaJx24a",
+        "role": "MEMBER",
+        "avatarUrl": null,
+        "id": 2,
+        "createdAt": "2026-12-04T06:20:06.527Z"
+      }
+    ],
+    "clients": [
+      {
+        "name": "All Client",
+        "company": "All Client",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 1,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Test",
+        "company": "Test",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 2,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "FMX Test",
+        "company": "FMX Test",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 3,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "FMX",
+        "company": "FMX",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 4,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Brigade",
+        "company": "Brigade",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 5,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Raheja",
+        "company": "Raheja",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 6,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Oberoi",
+        "company": "Oberoi",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 7,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "NTT",
+        "company": "NTT",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 8,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Sify",
+        "company": "Sify",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 9,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Godrej",
+        "company": "Godrej",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 10,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "CBRE",
+        "company": "CBRE",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 11,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Pulse",
+        "company": "Pulse",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 12,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Abante",
+        "company": "Abante",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 13,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "DLF",
+        "company": "DLF",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 14,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Sony",
+        "company": "Sony",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 15,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Empower",
+        "company": "Empower",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 16,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Bennett",
+        "company": "Bennett",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 17,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Pheonix",
+        "company": "Pheonix",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 18,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "RDBPTP",
+        "company": "RDBPTP",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 19,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Impetus",
+        "company": "Impetus",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 20,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "GT",
+        "company": "GT",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 21,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Leela",
+        "company": "Leela",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 22,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "ISS",
+        "company": "ISS",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 23,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "SGGSC",
+        "company": "SGGSC",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 24,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Virdis",
+        "company": "Virdis",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 25,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Alembic",
+        "company": "Alembic",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 26,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Bharti",
+        "company": "Bharti",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 27,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Retailer",
+        "company": "Retailer",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 28,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Yashobhoomi",
+        "company": "Yashobhoomi",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 29,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "SGGSCIT",
+        "company": "SGGSCIT",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 30,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Jio",
+        "company": "Jio",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 31,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Vertiv",
+        "company": "Vertiv",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 32,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "JSW",
+        "company": "JSW",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 33,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Marriott",
+        "company": "Marriott",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 34,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Kimbal",
+        "company": "Kimbal",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 35,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      },
+      {
+        "name": "Tapadia",
+        "company": "Tapadia",
+        "email": null,
+        "phone": null,
+        "isActive": true,
+        "id": 36,
+        "createdAt": "2026-12-04T06:20:06.528Z"
+      }
+    ],
+    "modules": [
+      {
+        "name": "Workpermit",
+        "description": "Workpermit module",
+        "clientId": null,
+        "isActive": true,
+        "id": 1,
+        "createdAt": "2026-12-04T06:20:06.529Z"
+      },
+      {
+        "name": "Hoto",
+        "description": "Hoto module",
+        "clientId": null,
+        "isActive": true,
+        "id": 2,
+        "createdAt": "2026-12-04T06:20:06.529Z"
+      },
+      {
+        "name": "Old-Incident",
+        "description": "Old-Incident module",
+        "clientId": null,
+        "isActive": true,
+        "id": 3,
+        "createdAt": "2026-12-04T06:20:06.529Z"
+      },
+      {
+        "name": "VMS",
+        "description": "VMS module",
+        "clientId": null,
+        "isActive": true,
+        "id": 4,
+        "createdAt": "2026-12-04T06:20:06.529Z"
+      },
+      {
+        "name": "Gatepass",
+        "description": "Gatepass module",
+        "clientId": null,
+        "isActive": true,
+        "id": 5,
+        "createdAt": "2026-12-04T06:20:06.529Z"
+      },
+      {
+        "name": "MOC",
+        "description": "MOC module",
+        "clientId": null,
+        "isActive": true,
+        "id": 6,
+        "createdAt": "2026-12-04T06:20:06.529Z"
+      },
+      {
+        "name": "PCC",
+        "description": "PCC module",
+        "clientId": null,
+        "isActive": true,
+        "id": 7,
+        "createdAt": "2026-12-04T06:20:06.529Z"
+      },
+      {
+        "name": "PAC",
+        "description": "PAC module",
+        "clientId": null,
+        "isActive": true,
+        "id": 8,
+        "createdAt": "2026-12-04T06:20:06.529Z"
+      },
+      {
+        "name": "Capex Tracker",
+        "description": "Capex Tracker module",
+        "clientId": null,
+        "isActive": true,
+        "id": 9,
+        "createdAt": "2026-12-04T06:20:06.529Z"
+      },
+      {
+        "name": "Amenities",
+        "description": "Amenities module",
+        "clientId": null,
+        "isActive": true,
+        "id": 10,
+        "createdAt": "2026-12-04T06:20:06.529Z"
+      },
+      {
+        "name": "Docuement-Center",
+        "description": "Docuement-Center module",
+        "clientId": null,
+        "isActive": true,
+        "id": 11,
+        "createdAt": "2026-12-04T06:20:06.529Z"
+      },
+      {
+        "name": "Asset-Dashboard",
+        "description": "Asset-Dashboard module",
+        "clientId": null,
+        "isActive": true,
+        "id": 12,
+        "createdAt": "2026-12-04T06:20:06.529Z"
+      },
+      {
+        "name": "CAN",
+        "description": "CAN module",
+        "clientId": null,
+        "isActive": true,
+        "id": 13,
+        "createdAt": "2026-12-04T06:20:06.529Z"
+      },
+      {
+        "name": "Footfall",
+        "description": "Footfall module",
+        "clientId": null,
+        "isActive": true,
+        "id": 14,
+        "createdAt": "2026-12-04T06:20:06.529Z"
+      },
+      {
+        "name": "Appointment",
+        "description": "Appointment module",
+        "clientId": null,
+        "isActive": true,
+        "id": 15,
+        "createdAt": "2026-12-04T06:20:06.529Z"
+      },
+      {
+        "name": "SMS",
+        "description": "SMS module",
+        "clientId": null,
+        "isActive": true,
+        "id": 16,
+        "createdAt": "2026-12-04T06:20:06.529Z"
+      },
+      {
+        "name": "Inspection",
+        "description": "Inspection module",
+        "clientId": null,
+        "isActive": true,
+        "id": 17,
+        "createdAt": "2026-12-04T06:20:06.529Z"
+      },
+      {
+        "name": "All Modules",
+        "description": "All Modules module",
+        "clientId": null,
+        "isActive": true,
+        "id": 18,
+        "createdAt": "2026-12-04T06:20:06.529Z"
+      },
+      {
+        "name": "Mail-Room",
+        "description": "Mail-Room module",
+        "clientId": null,
+        "isActive": true,
+        "id": 19,
+        "createdAt": "2026-12-04T06:20:06.529Z"
+      },
+      {
+        "name": "Old-Workpermit",
+        "description": "Old-Workpermit module",
+        "clientId": null,
+        "isActive": true,
+        "id": 20,
+        "createdAt": "2026-12-04T06:20:06.529Z"
+      }
+    ],
+    "tasks": [],
+    "time_logs": [],
+    "comments": [],
+    "activities": []
+  }
+}
