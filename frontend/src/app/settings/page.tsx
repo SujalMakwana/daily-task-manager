@@ -330,7 +330,7 @@ export default function SettingsPage() {
           </div>
 
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Reset or populate your database with sample Jira tasks, clients (Acme Corp, Starlight, FinPulse), modules, and live time records.
+            Reset or populate your database with sample tasks, clients (Acme Corp, Starlight, FinPulse), modules, and live time records.
           </p>
 
           <button

@@ -96,7 +96,7 @@ export default function ReportsPage() {
       const encodedUri = encodeURI(csvContent);
       const link = document.createElement("a");
       link.setAttribute("href", encodedUri);
-      link.setAttribute("download", `jira_report_${groupBy}_${period}_${new Date().toISOString().split("T")[0]}.csv`);
+      link.setAttribute("download", `daily_task_report_${groupBy}_${period}_${new Date().toISOString().split("T")[0]}.csv`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);

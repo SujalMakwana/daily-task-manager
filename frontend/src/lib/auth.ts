@@ -5,8 +5,8 @@ import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import crypto from "crypto";
 
-const SESSION_COOKIE_NAME = "jira_session_token";
-const SECRET = process.env.AUTH_SECRET || "jira-task-manager-default-secret-salt-2025";
+const SESSION_COOKIE_NAME = "daily_task_session_token";
+const SECRET = process.env.AUTH_SECRET || "daily-task-tracker-default-secret-salt-2025";
 
 function signPayload(data: string): string {
   const hmac = crypto.createHmac("sha256", SECRET);

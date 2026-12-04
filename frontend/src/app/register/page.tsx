@@ -66,7 +66,7 @@ export default function RegisterPage() {
           </div>
           <h1 className="text-2xl font-bold tracking-tight">Create Account</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Join your team workspace on Jira Tasks
+            Join your team workspace on Daily Task Tracker
           </p>
         </div>
 

@@ -17,7 +17,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [isDark, setIsDark] = useState<boolean>(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem("jira_theme") as Theme | null;
+    const saved = localStorage.getItem("daily_task_theme") as Theme | null;
     if (saved) {
       setTheme(saved);
     } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
@@ -37,7 +37,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     } else {
       root.classList.remove("dark");
     }
-    localStorage.setItem("jira_theme", theme);
+    localStorage.setItem("daily_task_theme", theme);
   }, [theme]);
 
   return (

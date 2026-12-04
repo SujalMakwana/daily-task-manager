@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const SESSION_COOKIE_NAME = "jira_session_token";
-const SECRET = process.env.AUTH_SECRET || "jira-task-manager-default-secret-salt-2025";
+const SESSION_COOKIE_NAME = "daily_task_session_token";
+const SECRET = process.env.AUTH_SECRET || "daily-task-tracker-default-secret-salt-2025";
 
 async function verifyTokenEdge(token: string): Promise<boolean> {
   try {

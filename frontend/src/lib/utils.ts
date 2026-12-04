@@ -6,7 +6,7 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
- * Formats integer minutes into Jira-like "2h 30m" format
+ * Formats integer minutes into "2h 30m" format
  */
 export function formatMinutes(minutes: number | null | undefined): string {
   if (minutes === null || minutes === undefined || minutes === 0) {

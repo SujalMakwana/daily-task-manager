@@ -64,7 +64,7 @@ function LoginForm() {
           <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-blue-600 text-white shadow-lg mb-1">
             <CheckCircle className="w-7 h-7" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">Jira Daily Tasks</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Daily Tasks Tracker</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Sign in to track tasks, log time, and manage clients
           </p>
