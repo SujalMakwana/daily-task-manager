@@ -4,22 +4,27 @@ import React, { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { TaskTable } from "@/components/tasks/task-table";
-import { TaskKanban } from "@/components/tasks/task-kanban";
+import {
+  TaskKanban,
+  BoardViewSettings,
+  DEFAULT_BOARD_SETTINGS,
+} from "@/components/tasks/task-kanban";
 import { TaskModal } from "@/components/tasks/task-modal";
 import { TaskDetailDrawer } from "@/components/tasks/task-detail-drawer";
-import { TaskWithRelations, TaskStatus } from "@/lib/types";
-import { Client, Module } from "@/db/schema";
+import { TaskWithRelations, TaskStatus, ProjectItem, SafeUser, ModuleWithStats } from "@/lib/types";
+import { Client } from "@/db/schema";
 import {
-  DEPLOY_LIST,
   STATUS_LIST,
-  TIME_PRESET_OPTIONS,
-  isDoneStatus,
-  isInProgressStatus,
+  PRIORITY_LIST,
 } from "@/lib/constants";
-import { formatMinutes, getTodayDateString } from "@/lib/utils";
+import {
+  formatMinutes,
+  getDateRangeForPreset,
+  DatePreset,
+} from "@/lib/utils";
 import { ThemedDatePicker } from "@/components/ui/date-picker";
-import SingleSelect from "@/components/ui/single-select";
 import MultiSelect from "@/components/ui/multi-select";
+import SingleSelect from "@/components/ui/single-select";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { useToast } from "@/components/ui/toast";
 import {
@@ -35,6 +40,8 @@ import {
   Layers,
   Briefcase,
   Loader2,
+  RefreshCw,
+  SlidersHorizontal,
 } from "lucide-react";
 
 import { Suspense } from "react";
@@ -42,32 +49,36 @@ import { Suspense } from "react";
 function TasksPageContent() {
   const searchParams = useSearchParams();
   const urlSearch = searchParams.get("search") || "";
+  const urlProjectId = searchParams.get("projectId") || "";
 
-  const [viewMode, setViewMode] = useState<"table" | "kanban">("table");
+  const [viewMode, setViewMode] = useState<"table" | "kanban">("kanban");
   const [tasks, setTasks] = useState<TaskWithRelations[]>([]);
   const [dailyTotals, setDailyTotals] = useState<Record<string, number>>({});
   const [clients, setClients] = useState<Client[]>([]);
-  const [modules, setModules] = useState<Module[]>([]);
+  const [projectClients, setProjectClients] = useState<Client[]>([]);
+  const [projects, setProjects] = useState<ProjectItem[]>([]);
+  const [modules, setModules] = useState<ModuleWithStats[]>([]);
+  const [projectClientModules, setProjectClientModules] = useState<ModuleWithStats[] | null>(null);
+  const [users, setUsers] = useState<SafeUser[]>([]);
   const [loading, setLoading] = useState(true);
+  const [updatingTaskId, setUpdatingTaskId] = useState<string | number | null>(null);
 
-  // Filters (MultiSelect arrays)
+  // Filters
   const [search, setSearch] = useState(urlSearch);
+  const [selectedProjectId, setSelectedProjectId] = useState(urlProjectId);
   const [selectedClients, setSelectedClients] = useState<(string | number)[]>([]);
   const [selectedModules, setSelectedModules] = useState<(string | number)[]>([]);
   const [selectedStatuses, setSelectedStatuses] = useState<(string | number)[]>([]);
-  const [selectedDeploys, setSelectedDeploys] = useState<(string | number)[]>([]);
+  const [selectedPriority, setSelectedPriority] = useState("ALL");
+  const [selectedAssigneeId, setSelectedAssigneeId] = useState("ALL");
+  const [dueDateFilter, setDueDateFilter] = useState("ALL");
+  const [activePreset, setActivePreset] = useState<DatePreset | "custom">("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
-  // Quick inline task add (sheet-style)
-  const [quickDate, setQuickDate] = useState(getTodayDateString());
-  const [quickTitle, setQuickTitle] = useState("");
-  const [quickClientId, setQuickClientId] = useState("");
-  const [quickModuleId, setQuickModuleId] = useState("");
-  const [quickDeploy, setQuickDeploy] = useState("");
-  const [quickStatus, setQuickStatus] = useState<TaskStatus>("Pending");
-  const [quickMinutes, setQuickMinutes] = useState("0");
-  const [quickSubmitting, setQuickSubmitting] = useState(false);
+  // Board View Settings (persisted in localStorage)
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [boardSettings, setBoardSettings] = useState<BoardViewSettings>(DEFAULT_BOARD_SETTINGS);
 
   // Modals & Drawer
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -79,25 +90,55 @@ function TasksPageContent() {
 
   const { success, error } = useToast();
 
-  // Load clients and modules once
+  // Load persisted board view settings
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("flowboard_view_settings");
+      if (saved) {
+        setBoardSettings({ ...DEFAULT_BOARD_SETTINGS, ...JSON.parse(saved) });
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const updateBoardSetting = <K extends keyof BoardViewSettings>(key: K, val: BoardViewSettings[K]) => {
+    setBoardSettings((prev) => {
+      const next = { ...prev, [key]: val };
+      try {
+        localStorage.setItem("flowboard_view_settings", JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  // Load projects, clients, modules, and users once
   useEffect(() => {
     const loadMetadata = async () => {
       try {
-        const [cRes, mRes] = await Promise.all([
+        const [pRes, cRes, mRes, uRes] = await Promise.all([
+          fetch("/api/projects"),
           fetch("/api/clients"),
           fetch("/api/modules"),
+          fetch("/api/users"),
         ]);
+        if (pRes.ok) {
+          const p = await pRes.json();
+          setProjects(p.projects || []);
+        }
         if (cRes.ok) {
           const c = await cRes.json();
-          const loadedClients = c.clients || [];
-          setClients(loadedClients);
-          if (loadedClients.length > 0) {
-            setQuickClientId(String(loadedClients[0].id));
-          }
+          setClients(c.clients || []);
         }
         if (mRes.ok) {
           const m = await mRes.json();
           setModules(m.modules || []);
+        }
+        if (uRes.ok) {
+          const u = await uRes.json();
+          setUsers(u.users || []);
         }
       } catch {
         // ignore
@@ -106,16 +147,63 @@ function TasksPageContent() {
     loadMetadata();
   }, []);
 
+  // Dependent Filter: Project -> Clients
+  useEffect(() => {
+    if (!selectedProjectId) {
+      setProjectClients([]);
+      return;
+    }
+    let active = true;
+    fetch(`/api/projects/${selectedProjectId}/clients`)
+      .then((r) => (r.ok ? r.json() : { clients: [] }))
+      .then((d) => {
+        if (active) setProjectClients(d.clients || []);
+      })
+      .catch(() => {
+        if (active) setProjectClients([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedProjectId]);
+
+  // Dependent Filter: Project + Client -> Modules
+  useEffect(() => {
+    if (!selectedProjectId || selectedClients.length !== 1) {
+      setProjectClientModules(null);
+      return;
+    }
+    let active = true;
+    fetch(`/api/projects/${selectedProjectId}/clients/${selectedClients[0]}/modules`)
+      .then((r) => (r.ok ? r.json() : { modules: [] }))
+      .then((d) => {
+        if (active) setProjectClientModules(d.modules || []);
+      })
+      .catch(() => {
+        if (active) setProjectClientModules([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedProjectId, selectedClients]);
+
   // Fetch tasks with filters
   const fetchTasks = useCallback(async () => {
+    if (dateFrom && dateTo && dateFrom > dateTo) {
+      error("Invalid Date Range", "Start date cannot be after end date.");
+      return;
+    }
     setLoading(true);
     try {
       const params = new URLSearchParams();
       if (search.trim()) params.set("search", search.trim());
+      if (selectedProjectId) params.set("projectId", selectedProjectId);
       if (selectedClients.length > 0) params.set("clientId", selectedClients.join(","));
       if (selectedModules.length > 0) params.set("moduleId", selectedModules.join(","));
       if (selectedStatuses.length > 0) params.set("status", selectedStatuses.join(","));
-      if (selectedDeploys.length > 0) params.set("deploy", selectedDeploys.join(","));
+      if (selectedPriority !== "ALL") params.set("priority", selectedPriority);
+      if (selectedAssigneeId !== "ALL") params.set("assigneeId", selectedAssigneeId);
+      if (dueDateFilter !== "ALL") params.set("dueDateFilter", dueDateFilter);
       if (dateFrom) params.set("dateFrom", dateFrom);
       if (dateTo) params.set("dateTo", dateTo);
 
@@ -130,79 +218,31 @@ function TasksPageContent() {
     } finally {
       setLoading(false);
     }
-  }, [search, selectedClients, selectedModules, selectedStatuses, selectedDeploys, dateFrom, dateTo, error]);
+  }, [search, selectedProjectId, selectedClients, selectedModules, selectedStatuses, selectedPriority, selectedAssigneeId, dueDateFilter, dateFrom, dateTo, error]);
 
   useEffect(() => {
     fetchTasks();
   }, [fetchTasks]);
 
-  const handleQuickDatePreset = (preset: "today" | "yesterday" | "thisWeek" | "all") => {
-    const now = new Date();
-    const today = now.toISOString().split("T")[0];
-
-    if (preset === "today") {
-      setDateFrom(today);
-      setDateTo(today);
-    } else if (preset === "yesterday") {
-      const y = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString().split("T")[0];
-      setDateFrom(y);
-      setDateTo(y);
-    } else if (preset === "thisWeek") {
-      const startOfWeek = new Date(now);
-      const day = startOfWeek.getDay();
-      const diffToMonday = startOfWeek.getDate() - day + (day === 0 ? -6 : 1);
-      startOfWeek.setDate(diffToMonday);
-      setDateFrom(startOfWeek.toISOString().split("T")[0]);
-      setDateTo(today);
-    } else {
-      setDateFrom("");
-      setDateTo("");
-    }
+  const handleQuickDatePreset = (preset: DatePreset) => {
+    const range = getDateRangeForPreset(preset);
+    setActivePreset(preset);
+    setDateFrom(range.from);
+    setDateTo(range.to);
   };
 
   const resetFilters = () => {
     setSearch("");
+    setSelectedProjectId("");
     setSelectedClients([]);
     setSelectedModules([]);
     setSelectedStatuses([]);
-    setSelectedDeploys([]);
+    setSelectedPriority("ALL");
+    setSelectedAssigneeId("ALL");
+    setDueDateFilter("ALL");
+    setActivePreset("all");
     setDateFrom("");
     setDateTo("");
-  };
-
-  const handleQuickAdd = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!quickTitle.trim() || !quickClientId) return;
-    setQuickSubmitting(true);
-    try {
-      const res = await fetch("/api/tasks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: quickTitle.trim(),
-          clientId: /^\d+$/.test(quickClientId) ? parseInt(quickClientId, 10) : quickClientId,
-          moduleId: quickModuleId ? (/^\d+$/.test(quickModuleId) ? parseInt(quickModuleId, 10) : quickModuleId) : null,
-          date: quickDate || getTodayDateString(),
-          status: quickStatus,
-          deploy: quickDeploy || null,
-          totalMinutes: parseInt(quickMinutes, 10) || 0,
-          priority: "MEDIUM",
-          issueType: "TASK",
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to add task");
-      }
-      setQuickTitle("");
-      setQuickMinutes("0");
-      success("Task Added", `Added ${data.task?.taskKey || "task"} to daily sheet`);
-      fetchTasks();
-    } catch (err: unknown) {
-      error("Error", err instanceof Error ? err.message : "Could not add task");
-    } finally {
-      setQuickSubmitting(false);
-    }
   };
 
   const handleQuickFieldUpdate = async (
@@ -233,20 +273,36 @@ function TasksPageContent() {
   };
 
   const handleStatusChange = async (taskId: number | string, newStatus: TaskStatus) => {
+    setUpdatingTaskId(taskId);
     try {
       const res = await fetch(`/api/tasks/${taskId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus }),
       });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setTasks((prev) =>
-          prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t))
+          prev.map((t) =>
+            String(t.id) === String(taskId)
+              ? {
+                  ...t,
+                  status: newStatus,
+                  completionPercentage:
+                    data.task?.completionPercentage ?? (newStatus === "Completed" ? 100 : t.completionPercentage),
+                  completedAt: data.task?.completedAt ?? t.completedAt,
+                }
+              : t
+          )
         );
         success("Status Updated", `Moved to ${newStatus}`);
+      } else {
+        error("Status Update Failed", data.error || "Could not update task status");
       }
     } catch {
       error("Error", "Could not update status");
+    } finally {
+      setUpdatingTaskId(null);
     }
   };
 
@@ -273,21 +329,46 @@ function TasksPageContent() {
     }
   };
 
-  const filteredModules = modules;
+  const availableClients = selectedProjectId ? projectClients : clients;
+
+  const filteredModules = (() => {
+    if (projectClientModules !== null) return projectClientModules;
+    if (selectedProjectId) {
+      const proj = projects.find((p) => String(p.id) === String(selectedProjectId));
+      if (proj?.clients && proj.clients.length > 0) {
+        const modMap = new Map<string, ModuleWithStats>();
+        proj.clients.forEach((ca) => {
+          (ca.modules || []).forEach((m) => {
+            if (!modMap.has(String(m.id))) modMap.set(String(m.id), m);
+          });
+        });
+        return Array.from(modMap.values());
+      }
+    }
+    if (selectedClients.length > 0) {
+      const cSet = new Set(selectedClients.map(String));
+      return modules.filter((m) => {
+        const mCids = m.clientIds && m.clientIds.length > 0 ? m.clientIds.map(String) : m.clientId ? [String(m.clientId)] : [];
+        return mCids.some((id) => cSet.has(id));
+      });
+    }
+    return modules;
+  })();
 
   const totalFilteredMinutes = tasks.reduce((sum, t) => sum + (t.totalMinutes || 0), 0);
-  const doneCount = tasks.filter((t) => isDoneStatus(t.status)).length;
-  const inProgressCount = tasks.filter((t) => isInProgressStatus(t.status)).length;
-  const completionPct = tasks.length > 0 ? Math.round((doneCount / tasks.length) * 100) : 0;
 
-  const hasActiveFilters =
+  const hasActiveFilters = Boolean(
     search ||
-    selectedClients.length > 0 ||
-    selectedModules.length > 0 ||
-    selectedStatuses.length > 0 ||
-    selectedDeploys.length > 0 ||
-    dateFrom ||
-    dateTo;
+      selectedProjectId ||
+      selectedClients.length > 0 ||
+      selectedModules.length > 0 ||
+      selectedStatuses.length > 0 ||
+      selectedPriority !== "ALL" ||
+      selectedAssigneeId !== "ALL" ||
+      dueDateFilter !== "ALL" ||
+      dateFrom ||
+      dateTo
+  );
 
   return (
     <AppShell>
@@ -308,20 +389,9 @@ function TasksPageContent() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5">
             {/* View Mode Toggle */}
             <div className="flex items-center bg-slate-200 dark:bg-slate-800 p-1 rounded-lg border border-slate-300 dark:border-slate-700">
-              <button
-                onClick={() => setViewMode("table")}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
-                  viewMode === "table"
-                    ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                }`}
-              >
-                <TableIcon className="w-3.5 h-3.5" />
-                <span>Table</span>
-              </button>
               <button
                 onClick={() => setViewMode("kanban")}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
@@ -333,7 +403,101 @@ function TasksPageContent() {
                 <KanbanSquare className="w-3.5 h-3.5" />
                 <span>Board</span>
               </button>
+              <button
+                onClick={() => setViewMode("table")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                  viewMode === "table"
+                    ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                }`}
+              >
+                <TableIcon className="w-3.5 h-3.5" />
+                <span>Table</span>
+              </button>
             </div>
+
+            {/* Refresh Board Button */}
+            <button
+              type="button"
+              onClick={fetchTasks}
+              disabled={loading}
+              title="Refresh Board"
+              className="p-2 inline-flex items-center justify-center shrink-0 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+            </button>
+
+            {/* Board View Settings */}
+            {viewMode === "kanban" && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsSettingsOpen((v) => !v)}
+                  title="Board View Settings"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">View</span>
+                </button>
+
+                {isSettingsOpen && (
+                  <div className="absolute right-0 mt-2 w-60 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-3.5 z-40 text-xs space-y-2.5">
+                    <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+                      <span className="font-bold text-slate-800 dark:text-slate-100">
+                        Board View Settings
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setIsSettingsOpen(false)}
+                        className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    {(
+                      [
+                        ["showTaskId", "Show Task IDs"],
+                        ["showProject", "Show Project Details"],
+                        ["showClientModule", "Show Client & Module"],
+                        ["showAssignee", "Show Assignee"],
+                        ["showDueDate", "Show Due Dates"],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <label key={key} className="flex items-center justify-between cursor-pointer">
+                        <span className="text-slate-600 dark:text-slate-300">{label}</span>
+                        <input
+                          type="checkbox"
+                          checked={boardSettings[key]}
+                          onChange={(e) => updateBoardSetting(key, e.target.checked)}
+                          className="rounded text-indigo-600 focus:ring-indigo-500"
+                        />
+                      </label>
+                    ))}
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+                      <span className="block text-[11px] font-semibold text-slate-500 mb-1.5">
+                        Card Density
+                      </span>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {(["comfortable", "compact"] as const).map((d) => (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() => updateBoardSetting("density", d)}
+                            className={`py-1 rounded-md text-[11px] font-semibold capitalize cursor-pointer border ${
+                              boardSettings.density === d
+                                ? "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700"
+                                : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
+                            }`}
+                          >
+                            {d}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Add Task Button */}
             <button
@@ -350,118 +514,11 @@ function TasksPageContent() {
           </div>
         </div>
 
-        {/* Daily Progress & Sheet-Style Quick Add Row */}
-        <div className="space-y-3">
-          {/* Progress Summary */}
-          <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-[220px] flex-1">
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                Completion:
-              </span>
-              <div className="h-2 flex-1 max-w-xs bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-r from-blue-500 to-emerald-500 transition-all duration-300"
-                  style={{ width: `${completionPct}%` }}
-                />
-              </div>
-              <span className="text-xs font-mono font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">
-                {doneCount}/{tasks.length} Completed ({completionPct}%)
-              </span>
-            </div>
-            <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
-              <span>{inProgressCount} In Progress</span>
-              <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">
-                {formatMinutes(totalFilteredMinutes)} logged
-              </span>
-            </div>
-          </div>
-
-          {/* Quick Inline Task Create (Matches Sheet Columns) */}
-          <form
-            onSubmit={handleQuickAdd}
-            className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-wrap items-center gap-2"
-          >
-            <div className="w-[155px]">
-              <ThemedDatePicker
-                value={quickDate}
-                onChange={(val) => setQuickDate(val)}
-                compact
-                placeholder="Date"
-              />
-            </div>
-            <div className="w-[140px]">
-              <SingleSelect
-                options={clients.map((c) => ({ value: String(c.id), label: c.name }))}
-                value={quickClientId}
-                onChange={(val) => setQuickClientId(String(val))}
-                isSearch
-                placeholder="Client"
-              />
-            </div>
-            <div className="w-[150px]">
-              <SingleSelect
-                options={[
-                  { value: "", label: "Module..." },
-                  ...modules.map((m) => ({ value: String(m.id), label: m.name })),
-                ]}
-                value={quickModuleId}
-                onChange={(val) => setQuickModuleId(String(val))}
-                isSearch
-                placeholder="Module..."
-              />
-            </div>
-            <input
-              type="text"
-              value={quickTitle}
-              onChange={(e) => setQuickTitle(e.target.value)}
-              placeholder="Enter Task Description... (press Enter to add)"
-              className="flex-1 min-w-[200px] px-3 py-1.5 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-            <div className="w-[155px]">
-              <SingleSelect
-                options={[
-                  { value: "", label: "Deploy..." },
-                  ...DEPLOY_LIST.map((d) => ({ value: d, label: d })),
-                ]}
-                value={quickDeploy}
-                onChange={(val) => setQuickDeploy(String(val))}
-                placeholder="Deploy..."
-              />
-            </div>
-            <div className="w-[170px]">
-              <SingleSelect
-                options={[...STATUS_LIST]}
-                value={quickStatus}
-                onChange={(val) => setQuickStatus(String(val) as TaskStatus)}
-                placeholder="Status"
-              />
-            </div>
-            <div className="w-[115px]">
-              <SingleSelect
-                options={TIME_PRESET_OPTIONS.map((opt) => ({
-                  value: String(opt.minutes),
-                  label: opt.label,
-                }))}
-                value={quickMinutes}
-                onChange={(val) => setQuickMinutes(String(val))}
-                placeholder="Time"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={quickSubmitting || !quickTitle.trim() || !quickClientId}
-              className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
-            >
-              {quickSubmitting ? "Adding..." : "Add Row"}
-            </button>
-          </form>
-        </div>
-
         {/* Filter Bar */}
         <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2.5">
             {/* Search Input */}
-            <div className="relative lg:col-span-2">
+            <div className="relative sm:col-span-2">
               <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
@@ -472,100 +529,155 @@ function TasksPageContent() {
               />
             </div>
 
-            {/* Client Multi-Filter */}
+            {/* Project Filter */}
+            <div>
+              <SingleSelect
+                options={[
+                  { value: "", label: "All Projects" },
+                  ...projects.map((p) => ({
+                    value: p.id,
+                    label: `${p.projectKey} • ${p.name}`,
+                  })),
+                ]}
+                value={selectedProjectId}
+                onChange={(val) => {
+                  setSelectedProjectId(String(val));
+                  setSelectedClients([]);
+                  setSelectedModules([]);
+                }}
+                isSearch
+                placeholder="All Projects"
+                selectStyle="py-1.5 text-xs"
+              />
+            </div>
+
+            {/* Client Multi-Filter (Project-scoped) */}
             <div>
               <MultiSelect
-                options={clients.map((c) => ({ value: c.id, label: c.name }))}
+                options={availableClients.map((c) => ({ value: String(c.id), label: c.name }))}
                 value={selectedClients}
-                onChange={setSelectedClients}
-                placeholder="Clients"
+                onChange={(vals) => {
+                  setSelectedClients(vals);
+                  setSelectedModules([]);
+                }}
+                placeholder={selectedProjectId ? "Project Clients" : "Clients"}
                 isSearch
               />
             </div>
 
-            {/* Module Multi-Filter */}
+            {/* Module Multi-Filter (Project/Client-scoped) */}
             <div>
               <MultiSelect
-                options={filteredModules.map((m) => ({ value: m.id, label: m.name }))}
+                options={filteredModules.map((m) => ({ value: String(m.id), label: m.name }))}
                 value={selectedModules}
                 onChange={setSelectedModules}
-                placeholder="Modules"
+                placeholder={selectedProjectId || selectedClients.length > 0 ? "Scoped Modules" : "Modules"}
                 isSearch
               />
             </div>
 
-            {/* Status Multi-Filter */}
+            {/* Assigned Employee Filter */}
             <div>
-              <MultiSelect
-                options={[...STATUS_LIST]}
-                value={selectedStatuses}
-                onChange={setSelectedStatuses}
-                placeholder="Statuses"
+              <SingleSelect
+                options={[
+                  { value: "ALL", label: "All Employees" },
+                  { value: "UNASSIGNED", label: "Unassigned" },
+                  ...users.map((u) => ({ value: String(u.id), label: u.name })),
+                ]}
+                value={selectedAssigneeId}
+                onChange={(val) => setSelectedAssigneeId(String(val))}
+                isSearch
+                placeholder="All Employees"
+                selectStyle="py-1.5 text-xs"
               />
             </div>
 
-            {/* Deploy Multi-Filter */}
+            {/* Priority Filter */}
             <div>
-              <MultiSelect
+              <SingleSelect
                 options={[
-                  { value: "NONE", label: "Not Set" },
-                  ...DEPLOY_LIST.map((d) => ({ value: d, label: d })),
+                  { value: "ALL", label: "All Priorities" },
+                  ...PRIORITY_LIST.map((p) => ({ value: p.value, label: p.label })),
                 ]}
-                value={selectedDeploys}
-                onChange={setSelectedDeploys}
-                placeholder="Deploy"
+                value={selectedPriority}
+                onChange={(val) => setSelectedPriority(String(val))}
+                isSearch
+                placeholder="All Priorities"
+                selectStyle="py-1.5 text-xs"
+              />
+            </div>
+
+            {/* Due Date Filter */}
+            <div>
+              <SingleSelect
+                options={[
+                  { value: "ALL", label: "All Due Dates" },
+                  { value: "OVERDUE", label: "Overdue" },
+                  { value: "TODAY", label: "Due Today" },
+                  { value: "UPCOMING", label: "Upcoming" },
+                  { value: "NO_DUE_DATE", label: "No Due Date" },
+                ]}
+                value={dueDateFilter}
+                onChange={(val) => setDueDateFilter(String(val))}
+                isSearch
+                placeholder="All Due Dates"
+                selectStyle="py-1.5 text-xs"
               />
             </div>
           </div>
 
-          {/* Quick Date Presets & Date range */}
+          {/* Dynamic Date Presets & Date range */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-xs">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-slate-500 font-medium mr-1 flex items-center gap-1">
                 <Calendar className="w-3.5 h-3.5" /> Date:
               </span>
-              <button
-                onClick={() => handleQuickDatePreset("today")}
-                className={`px-2 py-1 rounded text-[11px] font-semibold transition-colors ${
-                  dateFrom === getTodayDateString() && dateTo === getTodayDateString()
-                    ? "bg-blue-600 text-white"
-                    : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 cursor-pointer"
-                }`}
-              >
-                Today
-              </button>
-              <button
-                onClick={() => handleQuickDatePreset("thisWeek")}
-                className="px-2 py-1 rounded text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
-              >
-                This Week
-              </button>
-              <button
-                onClick={() => handleQuickDatePreset("all")}
-                className={`px-2 py-1 rounded text-[11px] font-semibold transition-colors ${
-                  !dateFrom && !dateTo
-                    ? "bg-slate-300 dark:bg-slate-700 text-slate-900 dark:text-white"
-                    : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400"
-                }`}
-              >
-                All Dates
-              </button>
+              {(
+                [
+                  { id: "today", label: "Today" },
+                  { id: "yesterday", label: "Yesterday" },
+                  { id: "thisWeek", label: "This Week" },
+                  { id: "lastWeek", label: "Last Week" },
+                  { id: "thisMonth", label: "This Month" },
+                  { id: "lastMonth", label: "Last Month" },
+                  { id: "thisYear", label: "This Year" },
+                  { id: "all", label: "All Dates" },
+                ] as { id: DatePreset; label: string }[]
+              ).map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => handleQuickDatePreset(p.id)}
+                  className={`px-2 py-1 rounded text-[11px] font-semibold transition-colors cursor-pointer ${
+                    activePreset === p.id
+                      ? "bg-blue-600 text-white"
+                      : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300"
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
 
-              <div className="hidden sm:flex items-center gap-1.5 ml-2">
-                <div className="w-[145px]">
+              <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto sm:ml-2 mt-1 sm:mt-0">
+                <div className="flex-1 min-w-[130px] sm:flex-none sm:w-[145px]">
                   <ThemedDatePicker
                     value={dateFrom}
-                    onChange={(val) => setDateFrom(val)}
+                    onChange={(val) => {
+                      setActivePreset("custom");
+                      setDateFrom(val);
+                    }}
                     compact
                     isClearable
                     placeholder="From"
                   />
                 </div>
                 <span className="text-slate-400">-</span>
-                <div className="w-[145px]">
+                <div className="flex-1 min-w-[130px] sm:flex-none sm:w-[145px]">
                   <ThemedDatePicker
                     value={dateTo}
-                    onChange={(val) => setDateTo(val)}
+                    onChange={(val) => {
+                      setActivePreset("custom");
+                      setDateTo(val);
+                    }}
                     compact
                     isClearable
                     placeholder="To"
@@ -624,6 +736,10 @@ function TasksPageContent() {
               setIsModalOpen(true);
             }}
             onTimerToggled={fetchTasks}
+            viewSettings={boardSettings}
+            hasActiveFilters={hasActiveFilters}
+            onResetFilters={resetFilters}
+            updatingTaskId={updatingTaskId}
           />
         )}
 

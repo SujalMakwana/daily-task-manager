@@ -27,23 +27,24 @@ export async function POST(request: Request, { params }: Params) {
       return NextResponse.json({ error: "Comment text cannot be empty" }, { status: 400 });
     }
 
+    const userIdNum = Number(user.id);
     const [comment] = await db
       .insert(comments)
       .values({
         taskId,
-        userId: user.id,
+        userId: userIdNum,
         text: text.trim(),
       })
       .returning();
 
     await db.insert(activities).values({
       taskId,
-      userId: user.id,
+      userId: userIdNum,
       action: "COMMENT_ADDED",
       details: `Added a comment: "${text.trim().slice(0, 40)}..."`,
     });
 
-    const [commentUser] = await db.select().from(users).where(eq(users.id, user.id)).limit(1);
+    const [commentUser] = await db.select().from(users).where(eq(users.id, userIdNum)).limit(1);
 
     return NextResponse.json({
       comment: {

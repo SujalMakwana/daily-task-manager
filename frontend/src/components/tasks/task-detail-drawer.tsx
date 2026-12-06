@@ -16,11 +16,12 @@ import {
   Send,
   Loader2,
   User as UserIcon,
+  Paperclip,
 } from "lucide-react";
 import { StatusBadge } from "./status-badge";
 import { PriorityBadge } from "./priority-badge";
-import { TaskWithRelations, TaskStatus, TaskPriority } from "@/lib/types";
-import { DEPLOY_LIST, STATUS_LIST } from "@/lib/constants";
+import { TaskWithRelations, TaskStatus, TaskPriority, SessionUser } from "@/lib/types";
+import { STATUS_LIST } from "@/lib/constants";
 import { formatMinutes } from "@/lib/utils";
 import { ThemedTimePicker } from "@/components/ui/date-picker";
 import SingleSelect from "@/components/ui/single-select";
@@ -45,6 +46,7 @@ export function TaskDetailDrawer({
   onTaskUpdated,
 }: TaskDetailDrawerProps) {
   const { success, error } = useToast();
+  const [currentUser, setCurrentUser] = useState<SessionUser | null>(null);
   const [task, setTask] = useState<TaskWithRelations | null>(null);
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<"details" | "timelogs" | "comments" | "activity">("details");
@@ -78,6 +80,13 @@ export function TaskDetailDrawer({
       setLoading(false);
     }
   }, [taskId, error]);
+
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d?.user && setCurrentUser(d.user))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (isOpen && taskId) {
@@ -300,20 +309,6 @@ export function TaskDetailDrawer({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs text-slate-500 font-medium">Deploy:</span>
-                    <div className="w-[165px]">
-                      <SingleSelect
-                        options={[
-                          { value: "", label: "-- Not Set --" },
-                          ...DEPLOY_LIST.map((d) => ({ value: d, label: d })),
-                        ]}
-                        value={task.deploy || ""}
-                        onChange={(val) => handleQuickDeployChange(String(val))}
-                      />
-                    </div>
-                  </div>
-
                   <div className="flex items-center gap-1.5 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 px-2.5 py-1 rounded border border-blue-200 dark:border-blue-800 text-xs font-bold font-mono">
                     <Clock className="w-3.5 h-3.5" />
                     <span>Total: {formatMinutes(task.totalMinutes)}</span>
@@ -348,14 +343,71 @@ export function TaskDetailDrawer({
                 </div>
               </div>
 
-              {/* Description */}
-              <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                  Description
-                </h3>
-                <div className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed bg-slate-50/50 dark:bg-slate-800/20 p-3.5 rounded-lg border border-slate-200/80 dark:border-slate-800 whitespace-pre-wrap">
-                  {task.description || "No description provided."}
+              {/* Description, Progress, Remarks & Approval */}
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                  <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
+                    <span className="text-slate-400 block">Due Date</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">{task.dueDate || "Not Set"}</span>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
+                    <span className="text-slate-400 block">Est. / Actual</span>
+                    <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
+                      {task.estimatedHours || 0}h / {task.actualHours || Number(((task.totalMinutes || 0) / 60).toFixed(1))}h
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
+                    <span className="text-slate-400 block">Progress</span>
+                    <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
+                      {task.completionPercentage ?? 0}%
+                    </span>
+                  </div>
                 </div>
+
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                    Description
+                  </h3>
+                  <div className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed bg-slate-50/50 dark:bg-slate-800/20 p-3.5 rounded-lg border border-slate-200/80 dark:border-slate-800 whitespace-pre-wrap">
+                    {task.description || "No description provided."}
+                  </div>
+                </div>
+
+                {task.employeeRemarks && (
+                  <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 text-xs">
+                    <span className="font-bold text-slate-600 dark:text-slate-300 block mb-1">Employee Remarks</span>
+                    <p className="text-slate-700 dark:text-slate-300">{task.employeeRemarks}</p>
+                  </div>
+                )}
+
+                {task.managerComments && (
+                  <div className="p-3 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-900 text-xs">
+                    <span className="font-bold text-indigo-700 dark:text-indigo-300 block mb-1">Manager Feedback</span>
+                    <p className="text-slate-700 dark:text-slate-200">{task.managerComments}</p>
+                  </div>
+                )}
+
+                {task.attachments && task.attachments.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                      <Paperclip className="w-3.5 h-3.5" /> Attachments
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {task.attachments.map((att, idx) => (
+                        <a
+                          key={`${att.url}-${idx}`}
+                          href={att.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 text-xs font-medium hover:underline"
+                        >
+                          <Paperclip className="w-3 h-3" />
+                          <span>{att.name}</span>
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Tabs for Details, Time Logs, Comments, History */}

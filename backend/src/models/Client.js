@@ -6,6 +6,8 @@ const clientSchema = new mongoose.Schema(
     company: { type: String, required: true, trim: true },
     email: { type: String, default: null },
     phone: { type: String, default: null },
+    address: { type: String, default: null },
+    description: { type: String, default: null },
     isActive: { type: Boolean, default: true },
     sortOrder: { type: Number, default: 0 },
   },

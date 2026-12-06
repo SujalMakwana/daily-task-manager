@@ -1,7 +1,7 @@
 require("dotenv").config();
 const bcrypt = require("bcryptjs");
 const { connectDb } = require("./db");
-const { CLIENT_LIST, MODULE_LIST } = require("./constants");
+const Admin = require("../models/Admin");
 const User = require("../models/User");
 const Client = require("../models/Client");
 const Module = require("../models/Module");
@@ -19,57 +19,26 @@ async function seedDatabase({ reset = false } = {}) {
       Task.deleteMany({}),
       Module.deleteMany({}),
       Client.deleteMany({}),
+      Admin.deleteMany({}),
       User.deleteMany({}),
     ]);
   }
 
-  // Ensure one default Admin user exists
-  const userCount = await User.countDocuments();
-  if (userCount === 0) {
+  // Ensure one default Admin exists in Admin table (using .env credentials)
+  const adminCount = await Admin.countDocuments();
+  if (adminCount === 0) {
     const adminName = process.env.ADMIN_NAME;
     const adminEmail = (process.env.ADMIN_EMAIL).toLowerCase().trim();
     const adminPassword = process.env.ADMIN_PASSWORD;
     const hashedPassword = await bcrypt.hash(adminPassword, 10);
 
-    await User.create({
+    await Admin.create({
       name: adminName,
       email: adminEmail,
       password: hashedPassword,
-      role: "ADMIN",
       avatarUrl: null,
     });
-    console.log(`✓ Created Admin user: ${adminEmail}`);
-  }
-
-  // Ensure 36 Clients exist
-  const clientCount = await Client.countDocuments();
-  if (clientCount === 0) {
-    await Client.insertMany(
-      CLIENT_LIST.map((name, idx) => ({
-        name,
-        company: name,
-        email: null,
-        phone: null,
-        isActive: true,
-        sortOrder: idx + 1,
-      }))
-    );
-    console.log(`✓ Initialized ${CLIENT_LIST.length} clients`);
-  }
-
-  // Ensure 20 Modules exist
-  const moduleCount = await Module.countDocuments();
-  if (moduleCount === 0) {
-    await Module.insertMany(
-      MODULE_LIST.map((name, idx) => ({
-        name,
-        description: `${name} module`,
-        clientId: null,
-        isActive: true,
-        sortOrder: idx + 1,
-      }))
-    );
-    console.log(`✓ Initialized ${MODULE_LIST.length} modules`);
+    console.log(`✓ Created Admin user in Admin table: ${adminEmail}`);
   }
 }
 
@@ -77,7 +46,7 @@ if (require.main === module) {
   connectDb()
     .then(() => seedDatabase({ reset: true }))
     .then(() => {
-      console.log("✅ MongoDB seed complete (1 Admin, 36 Clients, 20 Modules, 0 Tasks)");
+      console.log("✅ MongoDB initialization complete (Default Admin ready)");
       process.exit(0);
     })
     .catch((err) => {

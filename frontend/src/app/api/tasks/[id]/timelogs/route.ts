@@ -56,7 +56,7 @@ export async function POST(request: Request, { params }: Params) {
 
     await db.insert(activities).values({
       taskId,
-      userId: user?.id || null,
+      userId: user?.id ? Number(user.id) : null,
       action: "TIME_LOGGED",
       details: `Logged ${formatMinutes(minutes)}${note ? ` (${note})` : ""}`,
     });

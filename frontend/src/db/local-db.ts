@@ -3,7 +3,7 @@ import path from "path";
 import { getTableName, SQL } from "drizzle-orm";
 import * as schema from "./schema";
 
-type TableName = "users" | "clients" | "modules" | "tasks" | "time_logs" | "comments" | "activities";
+type TableName = "admins" | "users" | "clients" | "modules" | "tasks" | "time_logs" | "comments" | "activities";
 
 interface StoreData {
   nextIds: Record<TableName, number>;
@@ -11,6 +11,7 @@ interface StoreData {
 }
 
 const ALL_TABLES: TableName[] = [
+  "admins",
   "users",
   "clients",
   "modules",
@@ -21,6 +22,7 @@ const ALL_TABLES: TableName[] = [
 ];
 
 const SCHEMA_TABLES = {
+  admins: schema.admins,
   users: schema.users,
   clients: schema.clients,
   modules: schema.modules,
@@ -35,6 +37,7 @@ const DATE_FIELDS = new Set(["createdAt", "updatedAt", "timerStartedAt"]);
 function createEmptyStore(): StoreData {
   return {
     nextIds: {
+      admins: 1,
       users: 1,
       clients: 1,
       modules: 1,
@@ -44,6 +47,7 @@ function createEmptyStore(): StoreData {
       activities: 1,
     },
     tables: {
+      admins: [],
       users: [],
       clients: [],
       modules: [],

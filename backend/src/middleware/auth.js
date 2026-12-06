@@ -56,6 +56,20 @@ function requireAuth(req, res, next) {
   next();
 }
 
+function requireAdmin(req, res, next) {
+  if (!req.user || req.user.role !== "ADMIN") {
+    return res.status(403).json({ error: "Forbidden: Admin access required" });
+  }
+  next();
+}
+
+function requireManagerOrAdmin(req, res, next) {
+  if (!req.user || (req.user.role !== "ADMIN" && req.user.role !== "MANAGER")) {
+    return res.status(403).json({ error: "Forbidden: Manager or Admin access required" });
+  }
+  next();
+}
+
 function setSessionCookie(res, token) {
   const isHttps = process.env.HTTPS === "true" || process.env.RENDER === "true";
   res.cookie(SESSION_COOKIE_NAME, token, {
@@ -77,6 +91,8 @@ module.exports = {
   verifyToken,
   optionalAuth,
   requireAuth,
+  requireAdmin,
+  requireManagerOrAdmin,
   setSessionCookie,
   clearSessionCookie,
 };

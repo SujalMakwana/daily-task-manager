@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { users } from "@/db/schema";
+import { admins, users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getCurrentUser, createSessionToken, setSessionCookie } from "@/lib/auth";
 import bcrypt from "bcryptjs";
@@ -15,12 +15,17 @@ export async function PUT(request: Request) {
     const body = await request.json();
     const { name, currentPassword, newPassword } = body;
 
-    const [dbUser] = await db.select().from(users).where(eq(users.id, currentUser.id)).limit(1);
-    if (!dbUser) {
+    const currentUserId = Number(currentUser.id);
+    const isAdmin = currentUser.role === "ADMIN";
+    const [dbAccount] = isAdmin
+      ? await db.select().from(admins).where(eq(admins.id, currentUserId)).limit(1)
+      : await db.select().from(users).where(eq(users.id, currentUserId)).limit(1);
+
+    if (!dbAccount) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    const updates: Partial<typeof users.$inferInsert> = {};
+    const updates: { name?: string; password?: string } = {};
 
     if (name && name.trim()) {
       updates.name = name.trim();
@@ -31,7 +36,7 @@ export async function PUT(request: Request) {
         return NextResponse.json({ error: "Current password is required to set new password" }, { status: 400 });
       }
 
-      const isMatch = await bcrypt.compare(currentPassword, dbUser.password);
+      const isMatch = await bcrypt.compare(currentPassword, dbAccount.password);
       if (!isMatch) {
         return NextResponse.json({ error: "Current password is incorrect" }, { status: 400 });
       }
@@ -43,14 +48,16 @@ export async function PUT(request: Request) {
       updates.password = await bcrypt.hash(newPassword, 10);
     }
 
-    const [updatedUser] = await db.update(users).set(updates).where(eq(users.id, currentUser.id)).returning();
+    const [updatedAccount] = isAdmin
+      ? await db.update(admins).set(updates).where(eq(admins.id, currentUserId)).returning()
+      : await db.update(users).set(updates).where(eq(users.id, currentUserId)).returning();
 
     const sessionUser = {
-      id: updatedUser.id,
-      name: updatedUser.name,
-      email: updatedUser.email,
-      role: updatedUser.role as "ADMIN" | "MEMBER",
-      avatarUrl: updatedUser.avatarUrl,
+      id: updatedAccount.id,
+      name: updatedAccount.name,
+      email: updatedAccount.email,
+      role: (isAdmin ? "ADMIN" : "MEMBER") as "ADMIN" | "MEMBER",
+      avatarUrl: updatedAccount.avatarUrl,
     };
 
     const token = await createSessionToken(sessionUser);
@@ -62,3 +69,5 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "Failed to update profile" }, { status: 500 });
   }
 }
+
+export { PUT as PATCH };

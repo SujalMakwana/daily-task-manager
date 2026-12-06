@@ -152,10 +152,11 @@ export async function PUT(request: Request, { params }: Params) {
       .returning();
 
     // Log status change if status changed
+    const actorUserId = user?.id ? Number(user.id) : null;
     if (status && status !== existing.status) {
       await db.insert(activities).values({
         taskId,
-        userId: user?.id || null,
+        userId: actorUserId,
         action: "STATUS_CHANGE",
         details: `Changed status from ${existing.status} to ${status}`,
       });
@@ -165,7 +166,7 @@ export async function PUT(request: Request, { params }: Params) {
     if (deploy !== undefined && deploy !== existing.deploy) {
       await db.insert(activities).values({
         taskId,
-        userId: user?.id || null,
+        userId: actorUserId,
         action: "DEPLOY_CHANGE",
         details: `Changed deploy status from ${existing.deploy || "None"} to ${deploy || "None"}`,
       });
@@ -175,7 +176,7 @@ export async function PUT(request: Request, { params }: Params) {
     if (priority && priority !== existing.priority) {
       await db.insert(activities).values({
         taskId,
-        userId: user?.id || null,
+        userId: actorUserId,
         action: "PRIORITY_CHANGE",
         details: `Changed priority from ${existing.priority} to ${priority}`,
       });

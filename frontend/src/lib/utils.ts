@@ -54,9 +54,67 @@ export function getCurrentTimeHHMM(): string {
   return `${h}:${m}`;
 }
 
+export function toLocalDateString(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 export function getTodayDateString(): string {
+  return toLocalDateString(new Date());
+}
+
+export type DatePreset =
+  | "today"
+  | "yesterday"
+  | "thisWeek"
+  | "lastWeek"
+  | "thisMonth"
+  | "lastMonth"
+  | "thisYear"
+  | "all";
+
+export function getDateRangeForPreset(preset: DatePreset): { from: string; to: string } {
   const now = new Date();
-  return now.toISOString().split("T")[0];
+  const today = toLocalDateString(now);
+
+  if (preset === "today") {
+    return { from: today, to: today };
+  }
+  if (preset === "yesterday") {
+    const y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    const yStr = toLocalDateString(y);
+    return { from: yStr, to: yStr };
+  }
+  if (preset === "thisWeek") {
+    const day = now.getDay();
+    const diffToMon = day === 0 ? -6 : 1 - day;
+    const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMon);
+    return { from: toLocalDateString(mon), to: today };
+  }
+  if (preset === "lastWeek") {
+    const day = now.getDay();
+    const diffToMon = day === 0 ? -6 : 1 - day;
+    const thisMon = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMon);
+    const lastMon = new Date(thisMon.getFullYear(), thisMon.getMonth(), thisMon.getDate() - 7);
+    const lastSun = new Date(thisMon.getFullYear(), thisMon.getMonth(), thisMon.getDate() - 1);
+    return { from: toLocalDateString(lastMon), to: toLocalDateString(lastSun) };
+  }
+  if (preset === "thisMonth") {
+    const first = new Date(now.getFullYear(), now.getMonth(), 1);
+    return { from: toLocalDateString(first), to: today };
+  }
+  if (preset === "lastMonth") {
+    const first = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const last = new Date(now.getFullYear(), now.getMonth(), 0);
+    return { from: toLocalDateString(first), to: toLocalDateString(last) };
+  }
+  if (preset === "thisYear") {
+    const first = new Date(now.getFullYear(), 0, 1);
+    return { from: toLocalDateString(first), to: today };
+  }
+  return { from: "", to: "" };
 }
 
 const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

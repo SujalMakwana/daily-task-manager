@@ -1,61 +1,27 @@
 import { db, pool } from "./index";
-import { users, clients, modules } from "./schema";
-import { CLIENT_LIST, MODULE_LIST } from "../lib/constants";
+import { admins } from "./schema";
 import bcrypt from "bcryptjs";
 import { sql } from "drizzle-orm";
 
 export async function seed() {
-  console.log("🌱 Initializing database with client & module lists (empty tasks)...");
+  console.log("🌱 Initializing database with default Admin...");
 
-  // Clear existing data safely
   await db.execute(
-    sql`TRUNCATE TABLE activities, comments, time_logs, tasks, modules, clients, users RESTART IDENTITY CASCADE;`
+    sql`TRUNCATE TABLE activities, comments, time_logs, tasks, modules, clients, users, admins RESTART IDENTITY CASCADE;`
   );
 
-  // Hash passwords
-  const adminPassword = await bcrypt.hash("admin123", 10);
-  const memberPassword = await bcrypt.hash("password123", 10);
+  const adminPassword = await bcrypt.hash(process.env.ADMIN_PASSWORD || "admin123", 10);
 
-  // 1. Create Default Users (no sample tasks)
-  await db.insert(users).values([
+  await db.insert(admins).values([
     {
-      name: "Alex Morgan",
-      email: "alex@acme.org",
+      name: process.env.ADMIN_NAME || "Workspace Admin",
+      email: (process.env.ADMIN_EMAIL || "admin@company.internal").toLowerCase().trim(),
       password: adminPassword,
-      role: "ADMIN",
-      avatarUrl: null,
-    },
-    {
-      name: "Sarah Chen",
-      email: "sarah@acme.org",
-      password: memberPassword,
-      role: "MEMBER",
       avatarUrl: null,
     },
   ]);
 
-  // 2. Create exact 36 Clients from user's list
-  await db.insert(clients).values(
-    CLIENT_LIST.map((name) => ({
-      name,
-      company: name,
-      email: null,
-      phone: null,
-      isActive: true,
-    }))
-  );
-
-  // 3. Create exact 20 Modules from user's list
-  await db.insert(modules).values(
-    MODULE_LIST.map((name) => ({
-      name,
-      description: `${name} module`,
-      clientId: null,
-      isActive: true,
-    }))
-  );
-
-  console.log("✅ Initialized 36 clients, 20 modules, and 0 tasks (empty)!");
+  console.log("✅ Database initialization complete (Default Admin ready)!");
 }
 
 if (require.main === module) {

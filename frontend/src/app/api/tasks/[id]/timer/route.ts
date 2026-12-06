@@ -47,7 +47,7 @@ export async function POST(request: Request, { params }: Params) {
 
       await db.insert(activities).values({
         taskId,
-        userId: user?.id || null,
+        userId: user?.id ? Number(user.id) : null,
         action: "TIMER_STARTED",
         details: `Started timer at ${currentTime}`,
       });
@@ -94,7 +94,7 @@ export async function POST(request: Request, { params }: Params) {
 
       await db.insert(activities).values({
         taskId,
-        userId: user?.id || null,
+        userId: user?.id ? Number(user.id) : null,
         action: "TIMER_STOPPED",
         details: `Stopped timer: added ${elapsedMinutes}m to total time`,
       });

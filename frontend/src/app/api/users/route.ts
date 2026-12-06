@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { users } from "@/db/schema";
+import { admins, users } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 
 export async function GET() {
@@ -10,14 +10,27 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const allUsers = await db.select().from(users);
-    const safeUsers = allUsers.map((u) => ({
-      id: u.id,
-      name: u.name,
-      email: u.email,
-      role: u.role,
-      avatarUrl: u.avatarUrl,
-    }));
+    const [allAdmins, allUsers] = await Promise.all([
+      db.select().from(admins),
+      db.select().from(users),
+    ]);
+
+    const safeUsers = [
+      ...allAdmins.map((a) => ({
+        id: a.id,
+        name: a.name,
+        email: a.email,
+        role: "ADMIN" as const,
+        avatarUrl: a.avatarUrl,
+      })),
+      ...allUsers.map((u) => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        role: "MEMBER" as const,
+        avatarUrl: u.avatarUrl,
+      })),
+    ];
 
     return NextResponse.json({ users: safeUsers });
   } catch (error) {

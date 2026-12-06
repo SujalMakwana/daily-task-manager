@@ -185,7 +185,7 @@ export async function POST(request: Request) {
         date,
         clientId: parseInt(clientId, 10),
         moduleId: moduleId ? parseInt(moduleId, 10) : null,
-        assigneeId: assigneeId ? parseInt(assigneeId, 10) : user?.id || null,
+        assigneeId: assigneeId ? parseInt(assigneeId, 10) : user?.id ? Number(user.id) : null,
         status: status || "Pending",
         deploy: deploy || null,
         priority: priority || "MEDIUM",
@@ -212,7 +212,7 @@ export async function POST(request: Request) {
     // Record activity
     await db.insert(activities).values({
       taskId: newTask.id,
-      userId: user?.id || null,
+      userId: user?.id ? Number(user.id) : null,
       action: "CREATED",
       details: `Created task ${taskKey}: "${title}"`,
     });

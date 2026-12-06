@@ -20,6 +20,10 @@ import {
 } from "lucide-react";
 import { ApexChart } from "@/components/ui/apex-chart";
 import { useTheme } from "@/components/theme-provider";
+import { STATUS_LIST } from "@/lib/constants";
+import { SafeUser, DepartmentItem, ProjectItem } from "@/lib/types";
+import { ThemedDatePicker } from "@/components/ui/date-picker";
+import SingleSelect from "@/components/ui/single-select";
 
 type Period = "today" | "week" | "month" | "all";
 type GroupBy = "client" | "module" | "status";
@@ -29,6 +33,16 @@ export default function ReportsPage() {
   const [period, setPeriod] = useState<Period>("all");
   const [groupBy, setGroupBy] = useState<GroupBy>("client");
   const [tablePage, setTablePage] = useState(1);
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [employeeId, setEmployeeId] = useState("ALL");
+  const [departmentId, setDepartmentId] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [priorityFilter, setPriorityFilter] = useState("ALL");
+  const [projectId, setProjectId] = useState("ALL");
+  const [employees, setEmployees] = useState<SafeUser[]>([]);
+  const [departments, setDepartments] = useState<DepartmentItem[]>([]);
+  const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [reportData, setReportData] = useState<{
     summary?: {
@@ -45,10 +59,38 @@ export default function ReportsPage() {
 
   const { success, error } = useToast();
 
+  useEffect(() => {
+    Promise.all([fetch("/api/users"), fetch("/api/departments"), fetch("/api/projects")])
+      .then(async ([uRes, dRes, pRes]) => {
+        if (uRes.ok) {
+          const ud = await uRes.json();
+          setEmployees(ud.users || []);
+        }
+        if (dRes.ok) {
+          const dd = await dRes.json();
+          setDepartments(dd.departments || []);
+        }
+        if (pRes.ok) {
+          const pd = await pRes.json();
+          setProjects(pd.projects || []);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const fetchReport = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/reports?period=${period}&groupBy=${groupBy}`);
+      const params = new URLSearchParams({ period, groupBy });
+      if (dateFrom) params.set("dateFrom", dateFrom);
+      if (dateTo) params.set("dateTo", dateTo);
+      if (employeeId !== "ALL") params.set("employeeId", employeeId);
+      if (departmentId !== "ALL") params.set("departmentId", departmentId);
+      if (projectId !== "ALL") params.set("projectId", projectId);
+      if (statusFilter !== "ALL") params.set("status", statusFilter);
+      if (priorityFilter !== "ALL") params.set("priority", priorityFilter);
+
+      const res = await fetch(`/api/reports?${params.toString()}`);
       if (res.ok) {
         const data = await res.json();
         setReportData(data);
@@ -58,7 +100,7 @@ export default function ReportsPage() {
     } finally {
       setLoading(false);
     }
-  }, [period, groupBy, error]);
+  }, [period, groupBy, dateFrom, dateTo, employeeId, departmentId, projectId, statusFilter, priorityFilter, error]);
 
   useEffect(() => {
     setTablePage(1);
@@ -69,6 +111,16 @@ export default function ReportsPage() {
   const timeByClient = reportData?.timeByClient || [];
   const timeByModule = reportData?.timeByModule || [];
   const tasksByStatus = reportData?.tasksByStatus || [];
+
+  const activeClients = [...timeByClient]
+    .filter((c) => c.minutes > 0 || c.taskCount > 0)
+    .sort((a, b) => b.minutes - a.minutes || b.taskCount - a.taskCount);
+  const activeModules = [...timeByModule]
+    .filter((m) => m.minutes > 0 || m.taskCount > 0)
+    .sort((a, b) => b.minutes - a.minutes || b.taskCount - a.taskCount);
+  const activeStatuses = [...tasksByStatus]
+    .filter((s) => s.minutes > 0 || s.count > 0)
+    .sort((a, b) => b.minutes - a.minutes || b.count - a.count);
 
   // Export to CSV
   const handleExportCSV = () => {
@@ -107,6 +159,43 @@ export default function ReportsPage() {
     }
   };
 
+  const handleExportExcel = () => {
+    try {
+      const headers =
+        groupBy === "client"
+          ? ["Client Name", "Task Count", "Formatted Time", "Hours"]
+          : groupBy === "module"
+          ? ["Module Name", "Client Name", "Task Count", "Formatted Time", "Hours"]
+          : ["Status", "Task Count", "Formatted Time", "Hours"];
+
+      const dataRows =
+        groupBy === "client"
+          ? activeClients.map((c) => [c.name, String(c.taskCount), c.formattedTime, String(c.hours)])
+          : groupBy === "module"
+          ? activeModules.map((m) => [m.name, m.clientName, String(m.taskCount), m.formattedTime, String(m.hours)])
+          : activeStatuses.map((s) => [s.status, String(s.count), formatMinutes(s.minutes), (s.minutes / 60).toFixed(1)]);
+
+      const tableHtml = `<table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${dataRows
+        .map((r) => `<tr>${r.map((cell) => `<td>${cell}</td>`).join("")}</tr>`)
+        .join("")}</tbody></table>`;
+
+      const blob = new Blob([`\ufeff<html><head><meta charset="UTF-8" /></head><body>${tableHtml}</body></html>`], {
+        type: "application/vnd.ms-excel",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `daily_task_report_${groupBy}_${period}_${new Date().toISOString().split("T")[0]}.xls`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      success("Excel Exported", "Excel (.xls) report generated.");
+    } catch {
+      error("Export Error", "Could not generate Excel file.");
+    }
+  };
+
   const handlePrintPDF = () => {
     window.print();
   };
@@ -130,7 +219,14 @@ export default function ReportsPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={handleExportExcel}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors cursor-pointer"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>Export Excel</span>
+            </button>
             <button
               onClick={handleExportCSV}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors cursor-pointer"
@@ -151,7 +247,7 @@ export default function ReportsPage() {
         {/* Controls: Time Period and Grouping Toggle */}
         <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 print:hidden">
           {/* Period selector */}
-          <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg w-full md:w-auto">
             {(["today", "week", "month", "all"] as Period[]).map((p) => (
               <button
                 key={p}
@@ -168,9 +264,9 @@ export default function ReportsPage() {
           </div>
 
           {/* GroupBy selector */}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
             <span className="text-xs font-semibold text-slate-500">Group By:</span>
-            <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
+            <div className="flex flex-wrap items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
               <button
                 onClick={() => setGroupBy("client")}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
@@ -210,6 +306,70 @@ export default function ReportsPage() {
           </div>
         </div>
 
+        {/* Advanced Filters: Date Range, Employee, Department, Status, Priority */}
+        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 print:hidden">
+          <ThemedDatePicker value={dateFrom} onChange={(v) => setDateFrom(v)} compact isClearable placeholder="From Date" />
+          <ThemedDatePicker value={dateTo} onChange={(v) => setDateTo(v)} compact isClearable placeholder="To Date" />
+          <SingleSelect
+            options={[
+              { value: "ALL", label: "All Employees" },
+              ...employees.map((emp) => ({ value: String(emp.id), label: emp.name })),
+            ]}
+            value={employeeId}
+            onChange={(val) => setEmployeeId(String(val))}
+            isSearch
+            placeholder="All Employees"
+            selectStyle="py-1.5 text-xs"
+          />
+          <SingleSelect
+            options={[
+              { value: "ALL", label: "All Departments" },
+              ...departments.map((d) => ({ value: d.id, label: d.name })),
+            ]}
+            value={departmentId}
+            onChange={(val) => setDepartmentId(String(val))}
+            isSearch
+            placeholder="All Departments"
+            selectStyle="py-1.5 text-xs"
+          />
+          <SingleSelect
+            options={[
+              { value: "ALL", label: "All Projects" },
+              ...projects.map((p) => ({ value: p.id, label: `${p.projectKey} • ${p.name}` })),
+            ]}
+            value={projectId}
+            onChange={(val) => setProjectId(String(val))}
+            isSearch
+            placeholder="All Projects"
+            selectStyle="py-1.5 text-xs"
+          />
+          <SingleSelect
+            options={[
+              { value: "ALL", label: "All Statuses" },
+              ...STATUS_LIST.map((s) => ({ value: s, label: s })),
+            ]}
+            value={statusFilter}
+            onChange={(val) => setStatusFilter(String(val))}
+            isSearch
+            placeholder="All Statuses"
+            selectStyle="py-1.5 text-xs"
+          />
+          <SingleSelect
+            options={[
+              { value: "ALL", label: "All Priorities" },
+              { value: "LOW", label: "Low" },
+              { value: "MEDIUM", label: "Medium" },
+              { value: "HIGH", label: "High" },
+              { value: "URGENT", label: "Urgent" },
+            ]}
+            value={priorityFilter}
+            onChange={(val) => setPriorityFilter(String(val))}
+            isSearch
+            placeholder="All Priorities"
+            selectStyle="py-1.5 text-xs"
+          />
+        </div>
+
         {/* High-level summary banner */}
         <div className="p-5 rounded-xl bg-slate-900 text-white shadow-md flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -224,22 +384,22 @@ export default function ReportsPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-4 text-xs">
-            <div className="bg-slate-800/80 px-3.5 py-2 rounded-lg border border-slate-700">
+          <div className="grid grid-cols-3 sm:flex items-center gap-2 sm:gap-3 w-full sm:w-auto text-xs">
+            <div className="bg-slate-800/80 px-2.5 sm:px-3.5 py-2 rounded-lg border border-slate-700">
               <span className="text-slate-400 block text-[11px]">Today</span>
-              <span className="font-mono font-bold text-white text-sm">
+              <span className="font-mono font-bold text-white text-xs sm:text-sm">
                 {formatMinutes(summary?.todayMinutes)}
               </span>
             </div>
-            <div className="bg-slate-800/80 px-3.5 py-2 rounded-lg border border-slate-700">
+            <div className="bg-slate-800/80 px-2.5 sm:px-3.5 py-2 rounded-lg border border-slate-700">
               <span className="text-slate-400 block text-[11px]">This Week</span>
-              <span className="font-mono font-bold text-white text-sm">
+              <span className="font-mono font-bold text-white text-xs sm:text-sm">
                 {formatMinutes(summary?.weekMinutes)}
               </span>
             </div>
-            <div className="bg-slate-800/80 px-3.5 py-2 rounded-lg border border-slate-700">
+            <div className="bg-slate-800/80 px-2.5 sm:px-3.5 py-2 rounded-lg border border-slate-700">
               <span className="text-slate-400 block text-[11px]">This Month</span>
-              <span className="font-mono font-bold text-white text-sm">
+              <span className="font-mono font-bold text-white text-xs sm:text-sm">
                 {formatMinutes(summary?.monthMinutes)}
               </span>
             </div>
@@ -255,30 +415,43 @@ export default function ReportsPage() {
         ) : (
           <>
             {/* Visual Bar Chart */}
-            <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs print:break-inside-avoid">
-              <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-4 flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-blue-500" />
-                <span>
-                  Hours by {groupBy === "client" ? "Client" : groupBy === "module" ? "Module" : "Status"}
+            <div className="p-4 sm:p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs print:break-inside-avoid">
+              <div className="flex items-center justify-between gap-2 mb-4">
+                <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4 text-blue-500" />
+                  <span>
+                    Hours by {groupBy === "client" ? "Client" : groupBy === "module" ? "Module" : "Status"}
+                  </span>
+                </h3>
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+                  {groupBy === "client"
+                    ? `${activeClients.length} Active`
+                    : groupBy === "module"
+                    ? `${activeModules.length} Active`
+                    : `${activeStatuses.length} Statuses`}
                 </span>
-              </h3>
+              </div>
 
               <div className="h-72 w-full">
                 {(() => {
-                  const chartItems =
+                  const chartItems = (
                     groupBy === "client"
-                      ? timeByClient
+                      ? activeClients.filter((c) => c.minutes > 0).slice(0, 10)
                       : groupBy === "module"
-                      ? timeByModule
-                      : tasksByStatus.map((s) => ({
-                          name: s.status,
-                          hours: Number((s.minutes / 60).toFixed(1)),
-                        }));
+                      ? activeModules.filter((m) => m.minutes > 0).slice(0, 10)
+                      : activeStatuses
+                          .filter((s) => s.minutes > 0)
+                          .map((s) => ({
+                            name: s.status.replace("_", " "),
+                            hours: Number((s.minutes / 60).toFixed(1)),
+                            formattedTime: formatMinutes(s.minutes),
+                          }))
+                  );
 
                   if (chartItems.length === 0) {
                     return (
                       <div className="h-full flex items-center justify-center text-xs text-slate-400">
-                        No data available for this period.
+                        No time recorded for this period.
                       </div>
                     );
                   }
@@ -286,7 +459,7 @@ export default function ReportsPage() {
                   return (
                     <ApexChart
                       type="bar"
-                      height={270}
+                      height={275}
                       series={[
                         {
                           name: "Hours",
@@ -303,31 +476,49 @@ export default function ReportsPage() {
                         theme: { mode: isDark ? "dark" : "light" },
                         plotOptions: {
                           bar: {
-                            borderRadius: 8,
+                            horizontal: true,
+                            borderRadius: 6,
                             borderRadiusApplication: "end",
-                            columnWidth: "42%",
+                            barHeight: chartItems.length <= 3 ? "38%" : "58%",
                             distributed: true,
                           },
                         },
-                        colors: ["#3b82f6", "#6366f1", "#0ea5e9", "#10b981", "#8b5cf6", "#f59e0b", "#ec4899"],
+                        colors: ["#3b82f6", "#6366f1", "#06b6d4", "#10b981", "#8b5cf6", "#f59e0b", "#ec4899"],
+                        fill: {
+                          type: "gradient",
+                          gradient: {
+                            shade: isDark ? "dark" : "light",
+                            type: "horizontal",
+                            shadeIntensity: 0.25,
+                            opacityFrom: 0.95,
+                            opacityTo: 0.85,
+                            stops: [0, 100],
+                          },
+                        },
                         legend: { show: false },
                         dataLabels: {
                           enabled: true,
-                          formatter: (val) => `${val}h`,
-                          offsetY: -18,
+                          formatter: (_val, opts) => {
+                            const item = chartItems[opts?.dataPointIndex ?? -1];
+                            return item ? item.formattedTime : `${_val}h`;
+                          },
+                          offsetX: 6,
                           style: {
                             fontSize: "11px",
                             fontWeight: 600,
-                            colors: [isDark ? "#cbd5e1" : "#475569"],
+                            colors: [isDark ? "#e2e8f0" : "#334155"],
                           },
                         },
                         grid: {
                           borderColor: isDark ? "#1e293b" : "#f1f5f9",
                           strokeDashArray: 4,
+                          xaxis: { lines: { show: true } },
+                          yaxis: { lines: { show: false } },
                         },
                         xaxis: {
                           categories: chartItems.map((item) => item.name),
                           labels: {
+                            formatter: (val) => `${val}h`,
                             style: {
                               colors: isDark ? "#94a3b8" : "#64748b",
                               fontSize: "11px",
@@ -338,16 +529,22 @@ export default function ReportsPage() {
                         },
                         yaxis: {
                           labels: {
-                            formatter: (val) => `${val}h`,
+                            maxWidth: 150,
                             style: {
-                              colors: isDark ? "#94a3b8" : "#64748b",
-                              fontSize: "11px",
+                              colors: isDark ? "#cbd5e1" : "#334155",
+                              fontSize: "12px",
+                              fontWeight: 600,
                             },
                           },
                         },
                         tooltip: {
-                          theme: "light",
-                          y: { formatter: (val) => `${val} hrs` },
+                          theme: isDark ? "dark" : "light",
+                          y: {
+                            formatter: (val, opts) => {
+                              const item = chartItems[opts?.dataPointIndex ?? -1];
+                              return item ? `${item.formattedTime} (${val} hrs)` : `${val} hrs`;
+                            },
+                          },
                         },
                       }}
                     />
@@ -358,7 +555,7 @@ export default function ReportsPage() {
 
             {/* Detailed Table */}
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
                   Detailed Group Breakdown
                 </h3>
@@ -385,7 +582,7 @@ export default function ReportsPage() {
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
                     {groupBy === "client" &&
-                      timeByClient.slice((tablePage - 1) * 10, tablePage * 10).map((row) => {
+                      activeClients.slice((tablePage - 1) * 10, tablePage * 10).map((row) => {
                         const pct = summary?.totalMinutes
                           ? ((row.minutes / summary.totalMinutes) * 100).toFixed(1)
                           : "0.0";
@@ -419,7 +616,7 @@ export default function ReportsPage() {
                       })}
 
                     {groupBy === "module" &&
-                      timeByModule.slice((tablePage - 1) * 10, tablePage * 10).map((row) => {
+                      activeModules.slice((tablePage - 1) * 10, tablePage * 10).map((row) => {
                         const pct = summary?.totalMinutes
                           ? ((row.minutes / summary.totalMinutes) * 100).toFixed(1)
                           : "0.0";
@@ -456,7 +653,7 @@ export default function ReportsPage() {
                       })}
 
                     {groupBy === "status" &&
-                      tasksByStatus.slice((tablePage - 1) * 10, tablePage * 10).map((row) => {
+                      activeStatuses.slice((tablePage - 1) * 10, tablePage * 10).map((row) => {
                         const pct = summary?.totalMinutes
                           ? ((row.minutes / summary.totalMinutes) * 100).toFixed(1)
                           : "0.0";
@@ -488,16 +685,29 @@ export default function ReportsPage() {
                           </tr>
                         );
                       })}
+
+                    {((groupBy === "client" && activeClients.length === 0) ||
+                      (groupBy === "module" && activeModules.length === 0) ||
+                      (groupBy === "status" && activeStatuses.length === 0)) && (
+                      <tr>
+                        <td
+                          colSpan={groupBy === "module" ? 6 : 5}
+                          className="py-8 text-center text-xs text-slate-400"
+                        >
+                          No active tasks or time logged for this period.
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
               {(() => {
                 const totalRows =
                   groupBy === "client"
-                    ? timeByClient.length
+                    ? activeClients.length
                     : groupBy === "module"
-                    ? timeByModule.length
-                    : tasksByStatus.length;
+                    ? activeModules.length
+                    : activeStatuses.length;
                 const totalPages = Math.ceil(totalRows / 10);
                 if (totalPages <= 1) return null;
                 return (

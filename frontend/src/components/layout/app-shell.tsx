@@ -20,15 +20,18 @@ export function AppShell({ children }: AppShellProps) {
   const [taskToEdit, setTaskToEdit] = useState<TaskWithRelations | null>(null);
   const [detailTaskId, setDetailTaskId] = useState<number | null>(null);
   const [todayTotalMinutes, setTodayTotalMinutes] = useState<number>(0);
+  const [doneCount, setDoneCount] = useState<number>(0);
+  const [totalTasks, setTotalTasks] = useState<number>(0);
+  const [inProgressCount, setInProgressCount] = useState<number>(0);
   const [refreshKey, setRefreshKey] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Fetch current user and today's total time
+  // Fetch current user and workspace stats
   const fetchSessionAndStats = useCallback(async () => {
     try {
       const [meRes, repRes] = await Promise.all([
         fetch("/api/auth/me"),
-        fetch("/api/reports?period=today"),
+        fetch("/api/reports?period=all"),
       ]);
 
       if (meRes.ok) {
@@ -39,6 +42,9 @@ export function AppShell({ children }: AppShellProps) {
       if (repRes.ok) {
         const repData = await repRes.json();
         setTodayTotalMinutes(repData.summary?.todayMinutes || 0);
+        setDoneCount(repData.summary?.doneCount || 0);
+        setTotalTasks(repData.summary?.totalTasks || 0);
+        setInProgressCount(repData.summary?.inProgressCount || 0);
       }
     } catch {
       // offline or unauth
@@ -67,7 +73,11 @@ export function AppShell({ children }: AppShellProps) {
     <div className="flex h-screen overflow-hidden bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans">
       {/* Sidebar */}
       <Sidebar
+        userRole={user?.role}
         todayTotalFormatted={formatMinutes(todayTotalMinutes)}
+        doneCount={doneCount}
+        totalTasks={totalTasks}
+        inProgressCount={inProgressCount}
         mobileOpen={mobileMenuOpen}
         onMobileOpenChange={setMobileMenuOpen}
       />

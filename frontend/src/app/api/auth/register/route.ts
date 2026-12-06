@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { users } from "@/db/schema";
+import { admins, users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { createSessionToken, setSessionCookie } from "@/lib/auth";
@@ -8,7 +8,7 @@ import { createSessionToken, setSessionCookie } from "@/lib/auth";
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { name, email, password, role } = body;
+    const { name, email, password } = body;
 
     if (!name || !email || !password) {
       return NextResponse.json({ error: "Name, email and password are required" }, { status: 400 });
@@ -24,18 +24,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Password must be at least 6 characters" }, { status: 400 });
     }
 
-    const [existing] = await db
-      .select()
-      .from(users)
-      .where(eq(users.email, normalizedEmail))
-      .limit(1);
+    const [[existingAdmin], [existingUser]] = await Promise.all([
+      db.select().from(admins).where(eq(admins.email, normalizedEmail)).limit(1),
+      db.select().from(users).where(eq(users.email, normalizedEmail)).limit(1),
+    ]);
 
-    if (existing) {
+    if (existingAdmin || existingUser) {
       return NextResponse.json({ error: "Email is already registered" }, { status: 400 });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    const assignedRole = role === "ADMIN" ? "ADMIN" : "MEMBER";
 
     const [newUser] = await db
       .insert(users)
@@ -43,7 +41,7 @@ export async function POST(request: Request) {
         name: name.trim(),
         email: normalizedEmail,
         password: hashedPassword,
-        role: assignedRole,
+        role: "MEMBER",
       })
       .returning();
 

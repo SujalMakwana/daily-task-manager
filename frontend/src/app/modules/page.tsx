@@ -6,6 +6,8 @@ import { ModuleWithStats, ClientWithStats } from "@/lib/types";
 import { formatMinutes } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
+import MultiSelect from "@/components/ui/multi-select";
+import SingleSelect from "@/components/ui/single-select";
 import {
   Layers,
   Plus,
@@ -31,8 +33,12 @@ export default function ModulesPage() {
 
   // Form states
   const [name, setName] = useState("");
+  const [moduleCode, setModuleCode] = useState("");
   const [description, setDescription] = useState("");
-  const [clientId, setClientId] = useState("");
+  const [moduleRows, setModuleRows] = useState<{ name: string; moduleCode: string; description: string }[]>([
+    { name: "", moduleCode: "", description: "" },
+  ]);
+  const [selectedClientIds, setSelectedClientIds] = useState<(string | number)[]>([]);
   const [isActive, setIsActive] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -68,8 +74,16 @@ export default function ModulesPage() {
   const openCreateModal = () => {
     setModuleToEdit(null);
     setName("");
+    setModuleCode("");
     setDescription("");
-    setClientId(clients.length > 0 ? String(clients[0].id) : "");
+    setModuleRows([{ name: "", moduleCode: "", description: "" }]);
+    setSelectedClientIds(
+      selectedClientFilter !== "ALL"
+        ? [selectedClientFilter]
+        : clients.length > 0
+        ? [String(clients[0].id)]
+        : []
+    );
     setIsActive(true);
     setIsModalOpen(true);
   };
@@ -77,45 +91,106 @@ export default function ModulesPage() {
   const openEditModal = (m: ModuleWithStats) => {
     setModuleToEdit(m);
     setName(m.name);
+    setModuleCode(m.moduleCode || "");
     setDescription(m.description || "");
-    setClientId(m.clientId ? String(m.clientId) : "");
+    const assigned =
+      m.clientIds && m.clientIds.length > 0
+        ? m.clientIds.map(String)
+        : m.clientId
+        ? [String(m.clientId)]
+        : [];
+    setSelectedClientIds(assigned);
     setIsActive(m.isActive);
     setIsModalOpen(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) {
-      error("Validation", "Module name is required");
+    const clientIdsPayload = selectedClientIds.map(String).filter(Boolean);
+    if (clientIdsPayload.length === 0) {
+      error("Validation", "Please select at least one client");
+      return;
+    }
+
+    if (moduleToEdit) {
+      if (!name.trim()) {
+        error("Validation", "Module name is required");
+        return;
+      }
+      setSubmitting(true);
+      try {
+        const res = await fetch(`/api/modules/${moduleToEdit.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: name.trim(),
+            moduleCode: moduleCode.trim() || null,
+            description: description.trim() || null,
+            clientIds: clientIdsPayload,
+            isActive,
+          }),
+        });
+        if (res.ok) {
+          success("Module Updated", `Saved ${name} for ${clientIdsPayload.length} client(s)`);
+          setIsModalOpen(false);
+          loadData();
+        } else {
+          const d = await res.json();
+          error("Error", d.error || "Failed to save module");
+        }
+      } catch {
+        error("Error", "Failed to save module");
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    // Create mode: expand any comma-separated names and filter out empty rows
+    const expandedModules: { name: string; moduleCode: string | null; description: string | null; isActive: boolean }[] = [];
+    for (const row of moduleRows) {
+      const parts = row.name
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      parts.forEach((part) => {
+        expandedModules.push({
+          name: part,
+          moduleCode: parts.length === 1 && row.moduleCode.trim() ? row.moduleCode.trim() : null,
+          description: row.description.trim() || null,
+          isActive,
+        });
+      });
+    }
+
+    if (expandedModules.length === 0) {
+      error("Validation", "Please enter at least one module name");
       return;
     }
 
     setSubmitting(true);
     try {
-      const url = moduleToEdit ? `/api/modules/${moduleToEdit.id}` : "/api/modules";
-      const method = moduleToEdit ? "PUT" : "POST";
-
-      const res = await fetch(url, {
-        method,
+      const res = await fetch("/api/modules/bulk", {
+        method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: name.trim(),
-          description: description.trim() || null,
-          clientId: clientId ? parseInt(clientId, 10) : null,
-          isActive,
+          clientIds: clientIdsPayload,
+          modules: expandedModules,
         }),
       });
 
+      const d = await res.json();
       if (res.ok) {
-        success(moduleToEdit ? "Module Updated" : "Module Created", `Saved ${name}`);
+        const count = d.modules?.length || expandedModules.length;
+        const skippedMsg = d.skipped?.length ? ` (Skipped existing: ${d.skipped.join(", ")})` : "";
+        success("Modules Assigned", `Created ${count} module assignment(s)${skippedMsg}`);
         setIsModalOpen(false);
         loadData();
       } else {
-        const d = await res.json();
-        error("Error", d.error || "Failed to save module");
+        error("Error", d.error || "Failed to create modules");
       }
     } catch {
-      error("Error", "Failed to save module");
+      error("Error", "Failed to create modules");
     } finally {
       setSubmitting(false);
     }
@@ -148,13 +223,26 @@ export default function ModulesPage() {
   };
 
   const filtered = modules.filter((m) => {
+    const clientNames = (m.clients && m.clients.length > 0
+      ? m.clients.map((c) => c.name)
+      : m.client?.name
+      ? [m.client.name]
+      : []
+    ).join(" ");
     const matchesSearch =
       m.name.toLowerCase().includes(search.toLowerCase()) ||
+      (m.moduleCode && m.moduleCode.toLowerCase().includes(search.toLowerCase())) ||
       (m.description && m.description.toLowerCase().includes(search.toLowerCase())) ||
-      (m.client?.name && m.client.name.toLowerCase().includes(search.toLowerCase()));
+      clientNames.toLowerCase().includes(search.toLowerCase());
 
+    const assignedClientIds =
+      m.clientIds && m.clientIds.length > 0
+        ? m.clientIds.map(String)
+        : m.clientId
+        ? [String(m.clientId)]
+        : [];
     const matchesClient =
-      selectedClientFilter === "ALL" || m.clientId === parseInt(selectedClientFilter, 10);
+      selectedClientFilter === "ALL" || assignedClientIds.includes(selectedClientFilter);
 
     return matchesSearch && matchesClient;
   });
@@ -211,18 +299,20 @@ export default function ModulesPage() {
           </div>
 
           <div className="w-full sm:w-64">
-            <select
+            <SingleSelect
+              options={[
+                { value: "ALL", label: "Filter: All Clients" },
+                ...clients.map((c) => ({
+                  value: String(c.id),
+                  label: `${c.name} (${c.company})`,
+                })),
+              ]}
               value={selectedClientFilter}
-              onChange={(e) => setSelectedClientFilter(e.target.value)}
-              className="w-full px-3 py-2 text-xs sm:text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500"
-            >
-              <option value="ALL">Filter: All Clients</option>
-              {clients.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setSelectedClientFilter(String(val))}
+              isSearch
+              placeholder="Filter: All Clients"
+              selectStyle="py-2 text-xs sm:text-sm"
+            />
           </div>
         </div>
 
@@ -237,21 +327,26 @@ export default function ModulesPage() {
             {filtered.map((m) => (
               <div
                 key={m.id}
-                className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
+                className="p-4 sm:p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-9 h-9 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold shrink-0 leading-none">
                         <Layers className="w-4 h-4" />
                       </div>
-                      <div>
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
                           {m.name}
                         </h3>
-                        <span className="text-[11px] font-medium text-slate-500 flex items-center gap-1 mt-0.5">
-                          <Briefcase className="w-3 h-3 text-blue-500" />
-                          {m.client?.name || "Client"}
+                        <span className="text-[11px] font-medium text-slate-500 flex items-center gap-1 mt-0.5 truncate">
+                          <Briefcase className="w-3 h-3 text-blue-500 shrink-0" />
+                          <span className="truncate">
+                            {m.clients && m.clients.length > 0
+                              ? m.clients.map((c) => c.name).join(", ")
+                              : m.client?.name || "Unassigned Client"}
+                          </span>
+                          {m.moduleCode && <span className="font-mono text-[10px] text-slate-400">({m.moduleCode})</span>}
                         </span>
                       </div>
                     </div>
@@ -292,14 +387,14 @@ export default function ModulesPage() {
                   <div className="flex items-center gap-1">
                     <button
                       onClick={() => openEditModal(m)}
-                      className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 rounded-md transition-colors"
+                      className="p-1.5 inline-flex items-center justify-center shrink-0 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 rounded-md transition-colors"
                       title="Edit module"
                     >
                       <Edit2 className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => handleDeleteModule(m)}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 rounded-md transition-colors"
+                      className="p-1.5 inline-flex items-center justify-center shrink-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 rounded-md transition-colors"
                       title="Delete module"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -318,10 +413,10 @@ export default function ModulesPage() {
         {/* Modal */}
         {isModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
-              <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+              <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
                 <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                  {moduleToEdit ? "Edit Module" : "Add New Module"}
+                  {moduleToEdit ? "Edit Module" : "Assign Modules to Client"}
                 </h2>
                 <button
                   onClick={() => setIsModalOpen(false)}
@@ -331,52 +426,147 @@ export default function ModulesPage() {
                 </button>
               </div>
 
-              <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs">
+              <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs overflow-y-auto flex-1">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Client <span className="text-rose-500">*</span>
+                    Clients (Multi-Select) <span className="text-rose-500">*</span>
                   </label>
-                  <select
-                    required
-                    value={clientId}
-                    onChange={(e) => setClientId(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-slate-100"
-                  >
-                    <option value="">Select a client...</option>
-                    {clients.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} ({c.company})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Module Name <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Authentication & SSO"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-slate-100"
+                  <MultiSelect
+                    options={clients.map((c) => ({
+                      value: c.id,
+                      label: `${c.name} (${c.company})`,
+                    }))}
+                    value={selectedClientIds}
+                    onChange={setSelectedClientIds}
+                    placeholder="Search & select one or more clients..."
+                    isSearch
                   />
                 </div>
 
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Description / Scope
-                  </label>
-                  <textarea
-                    rows={3}
-                    placeholder="Brief description of features in this module..."
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-slate-100 resize-none"
-                  />
-                </div>
+                {moduleToEdit ? (
+                  <>
+                    <div>
+                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Module Code
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Auto (MOD-001)"
+                        value={moduleCode}
+                        onChange={(e) => setModuleCode(e.target.value)}
+                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-slate-100 font-mono uppercase"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Module Name <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Authentication & SSO"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-slate-100"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Description / Scope
+                      </label>
+                      <textarea
+                        rows={3}
+                        placeholder="Brief description of features in this module..."
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-slate-100 resize-none"
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <label className="block font-semibold text-slate-700 dark:text-slate-300">
+                        Modules for Selected Client <span className="text-rose-500">*</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setModuleRows((prev) => [...prev, { name: "", moduleCode: "", description: "" }])
+                        }
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Add Another Module
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Add multiple rows or separate names with commas (e.g. CRM, Dashboard, Reports).
+                    </p>
+                    <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                      {moduleRows.map((row, idx) => (
+                        <div
+                          key={idx}
+                          className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2"
+                        >
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              required={idx === 0}
+                              placeholder="Module Name(s), e.g. CRM, Dashboard"
+                              value={row.name}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setModuleRows((prev) =>
+                                  prev.map((r, i) => (i === idx ? { ...r, name: val } : r))
+                                );
+                              }}
+                              className="flex-1 px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md focus:ring-2 focus:ring-blue-500 dark:text-slate-100"
+                            />
+                            <input
+                              type="text"
+                              placeholder="Code (Auto)"
+                              value={row.moduleCode}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setModuleRows((prev) =>
+                                  prev.map((r, i) => (i === idx ? { ...r, moduleCode: val } : r))
+                                );
+                              }}
+                              className="w-24 px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md focus:ring-2 focus:ring-blue-500 dark:text-slate-100 font-mono uppercase"
+                            />
+                            {moduleRows.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setModuleRows((prev) => prev.filter((_, i) => i !== idx))
+                                }
+                                className="p-1 text-slate-400 hover:text-rose-500 cursor-pointer"
+                                title="Remove row"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                          <input
+                            type="text"
+                            placeholder="Optional description / scope..."
+                            value={row.description}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setModuleRows((prev) =>
+                                prev.map((r, i) => (i === idx ? { ...r, description: val } : r))
+                              );
+                            }}
+                            className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md focus:ring-2 focus:ring-blue-500 dark:text-slate-100 text-[11px]"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex items-center gap-2 pt-1">
                   <input

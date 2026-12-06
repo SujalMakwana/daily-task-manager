@@ -23,7 +23,6 @@ import { TaskWithRelations, TaskStatus } from "@/lib/types";
 import { Client, Module } from "@/db/schema";
 import SingleSelect from "@/components/ui/single-select";
 import {
-  DEPLOY_LIST,
   STATUS_LIST,
   STATUS_STYLES,
   TIME_PRESET_OPTIONS,
@@ -166,28 +165,16 @@ export function TaskTable({
         },
       },
 
-      // E: Deploy
+      // E: Project
       {
-        accessorKey: "deploy",
-        header: "Deploy",
+        accessorKey: "project",
+        header: "Project",
         cell: ({ row }) => {
           const task = row.original;
           return (
-            <div onClick={(e) => e.stopPropagation()} className="w-[155px]">
-              <SingleSelect
-                options={[
-                  { value: "", label: "--" },
-                  ...DEPLOY_LIST.map((d) => ({ value: d, label: d })),
-                ]}
-                value={task.deploy || ""}
-                onChange={(val) =>
-                  onQuickFieldUpdate(task.id, {
-                    deploy: val ? String(val) : null,
-                  })
-                }
-                placeholder="--"
-              />
-            </div>
+            <span className="text-xs font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
+              {task.project ? `${task.project.projectKey} • ${task.project.name}` : task.client?.name || "—"}
+            </span>
           );
         },
       },

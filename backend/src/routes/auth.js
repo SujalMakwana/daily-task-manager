@@ -1,6 +1,8 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const User = require("../models/User");
+const { findAccountByEmail } = require("../utils/accounts");
+const { logAudit } = require("../utils/audit");
 const {
   createToken,
   optionalAuth,
@@ -12,7 +14,7 @@ const router = express.Router();
 
 router.post("/register", async (req, res) => {
   try {
-    const { name, email, password, role } = req.body;
+    const { name, email, password } = req.body;
     if (!name || !email || !password) {
       return res.status(400).json({ error: "Name, email and password are required" });
     }
@@ -26,24 +28,33 @@ router.post("/register", async (req, res) => {
       return res.status(400).json({ error: "Password must be at least 6 characters" });
     }
 
-    const existing = await User.findOne({ email: normalizedEmail });
+    const existing = await findAccountByEmail(normalizedEmail);
     if (existing) {
       return res.status(400).json({ error: "Email is already registered" });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    const assignedRole = role === "ADMIN" ? "ADMIN" : "MEMBER";
 
+    // Self-registration always creates an EMPLOYEE in the User table
     const newUser = await User.create({
       name: String(name).trim(),
       email: normalizedEmail,
       password: hashedPassword,
-      role: assignedRole,
+      role: "EMPLOYEE",
+      isActive: true,
     });
 
     const userJson = newUser.toJSON();
     const token = createToken(userJson);
     setSessionCookie(res, token);
+
+    await logAudit({
+      actor: userJson,
+      action: "USER_REGISTERED",
+      entityType: "User",
+      entityId: userJson.id,
+      details: `Registered account ${userJson.email}`,
+    });
 
     return res.json({ success: true, user: userJson, token });
   } catch (err) {
@@ -59,19 +70,31 @@ router.post("/login", async (req, res) => {
       return res.status(400).json({ error: "Email and password are required" });
     }
 
-    const user = await User.findOne({ email: String(email).toLowerCase().trim() });
-    if (!user) {
+    const account = await findAccountByEmail(email);
+    if (!account) {
       return res.status(401).json({ error: "Invalid email or password" });
     }
 
-    const isValid = await bcrypt.compare(password, user.password);
+    if (account.json.isActive === false) {
+      return res.status(403).json({ error: "Your account has been deactivated. Contact Admin." });
+    }
+
+    const isValid = await bcrypt.compare(password, account.doc.password);
     if (!isValid) {
       return res.status(401).json({ error: "Invalid email or password" });
     }
 
-    const userJson = user.toJSON();
+    const userJson = account.json;
     const token = createToken(userJson);
     setSessionCookie(res, token);
+
+    await logAudit({
+      actor: userJson,
+      action: "USER_LOGIN",
+      entityType: account.role === "ADMIN" ? "Admin" : "User",
+      entityId: userJson.id,
+      details: `Signed in (${userJson.role})`,
+    });
 
     return res.json({ success: true, user: userJson, token });
   } catch (err) {

@@ -34,6 +34,8 @@ export default function ClientsPage() {
   const [company, setCompany] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [description, setDescription] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -64,6 +66,8 @@ export default function ClientsPage() {
     setCompany("");
     setEmail("");
     setPhone("");
+    setAddress("");
+    setDescription("");
     setIsActive(true);
     setIsModalOpen(true);
   };
@@ -74,6 +78,8 @@ export default function ClientsPage() {
     setCompany(c.company);
     setEmail(c.email || "");
     setPhone(c.phone || "");
+    setAddress((c as unknown as { address?: string }).address || "");
+    setDescription((c as unknown as { description?: string }).description || "");
     setIsActive(c.isActive);
     setIsModalOpen(true);
   };
@@ -98,6 +104,8 @@ export default function ClientsPage() {
           company: company.trim(),
           email: email ? email.trim() : null,
           phone: phone ? phone.trim() : null,
+          address: address ? address.trim() : null,
+          description: description ? description.trim() : null,
           isActive,
         }),
       });
@@ -227,19 +235,19 @@ export default function ClientsPage() {
             {filtered.map((c) => (
               <div
                 key={c.id}
-                className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
+                className="p-4 sm:p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-base">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 grid place-items-center font-bold text-base shrink-0 leading-none tracking-tight select-none">
                         {c.name.slice(0, 2).toUpperCase()}
                       </div>
-                      <div>
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
                           {c.name}
                         </h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">{c.company}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{c.company}</p>
                       </div>
                     </div>
 
@@ -314,14 +322,14 @@ export default function ClientsPage() {
                   <div className="flex items-center gap-1">
                     <button
                       onClick={() => openEditModal(c)}
-                      className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 rounded-md transition-colors"
+                      className="p-1.5 inline-flex items-center justify-center shrink-0 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 rounded-md transition-colors"
                       title="Edit client"
                     >
                       <Edit2 className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => handleDeleteClient(c)}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 rounded-md transition-colors"
+                      className="p-1.5 inline-flex items-center justify-center shrink-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800 rounded-md transition-colors"
                       title="Delete client"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -405,6 +413,32 @@ export default function ClientsPage() {
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-slate-100"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Address
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Office address..."
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-slate-100"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Description
+                  </label>
+                  <textarea
+                    rows={2}
+                    placeholder="Client notes or scope..."
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-slate-100 resize-none"
                   />
                 </div>
 
