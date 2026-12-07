@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { useToast } from "@/components/ui/toast";
+import { clearAppShellCache } from "@/components/layout/app-shell";
+import { FormInput } from "@/components/ui/form-field";
 import { SessionUser, TaskWithRelations, AppNotificationItem } from "@/lib/types";
 
 interface TopbarProps {
@@ -117,10 +119,12 @@ export function Topbar({ user, onOpenCreateTask, onDataRefresh, onOpenMobileMenu
   const handleLogout = async () => {
     try {
       await fetch("/api/auth/logout", { method: "POST" });
+      clearAppShellCache();
       info("Logged Out", "See you next time!");
       router.push("/login");
       router.refresh();
     } catch {
+      clearAppShellCache();
       router.push("/login");
     }
   };
@@ -146,14 +150,14 @@ export function Topbar({ user, onOpenCreateTask, onDataRefresh, onOpenMobileMenu
             <Menu className="w-5 h-5" />
           </button>
         )}
-        <form onSubmit={handleSearchSubmit} className="relative w-full min-w-0">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
+        <form onSubmit={handleSearchSubmit} className="w-full min-w-0">
+          <FormInput
             type="text"
+            leftIcon={<Search className="w-4 h-4" />}
             placeholder="Search tasks (TSK-..., title, description)..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-slate-100 dark:bg-slate-800/80 border border-transparent focus:border-blue-500 dark:focus:border-blue-500 rounded-md focus:outline-none text-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 transition-all"
+            className="py-1.5 bg-slate-100 dark:bg-slate-800/80 border-transparent rounded-md"
           />
         </form>
       </div>

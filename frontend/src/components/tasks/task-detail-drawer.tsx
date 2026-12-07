@@ -27,6 +27,8 @@ import { ThemedTimePicker } from "@/components/ui/date-picker";
 import SingleSelect from "@/components/ui/single-select";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { useToast } from "@/components/ui/toast";
+import { useModalClose } from "@/lib/use-modal-close";
+import { FormInput } from "@/components/ui/form-field";
 
 interface TaskDetailDrawerProps {
   taskId: number | null;
@@ -56,6 +58,7 @@ export function TaskDetailDrawer({
   const [commentSubmitting, setCommentSubmitting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const { handleBackdropMouseDown } = useModalClose(isOpen, onClose, showDeleteConfirm);
 
   // Time log state
   const [showLogModal, setShowLogModal] = useState(false);
@@ -240,7 +243,10 @@ export function TaskDetailDrawer({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-black/40 backdrop-blur-xs flex justify-end animate-in fade-in duration-200">
+    <div
+      onMouseDown={handleBackdropMouseDown}
+      className="fixed inset-0 z-50 overflow-hidden bg-black/40 backdrop-blur-xs flex justify-end animate-in fade-in duration-200"
+    >
       <div className="w-full max-w-xl sm:max-w-2xl bg-white dark:bg-slate-900 h-full shadow-2xl border-l border-slate-200 dark:border-slate-800 flex flex-col transform transition-transform animate-in slide-in-from-right duration-200">
         {/* Drawer Header */}
         <div className="flex items-center justify-between px-6 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
@@ -536,26 +542,23 @@ export function TaskDetailDrawer({
                               placeholder="End"
                             />
                           </div>
-                          <div>
-                            <label className="text-[11px] text-slate-500 block mb-0.5">Mins</label>
-                            <input
-                              type="number"
-                              placeholder="30"
-                              value={logMinutes}
-                              onChange={(e) => setLogMinutes(e.target.value)}
-                              className="w-full px-2 py-1 bg-white dark:bg-slate-900 border rounded"
-                            />
-                          </div>
-                        </div>
-                        <div>
-                          <input
-                            type="text"
-                            placeholder="What did you work on? (optional)"
-                            value={logNote}
-                            onChange={(e) => setLogNote(e.target.value)}
-                            className="w-full px-2 py-1 bg-white dark:bg-slate-900 border rounded text-xs"
+                          <FormInput
+                            label="Mins"
+                            labelClassName="text-[11px] text-slate-500 font-normal mb-0.5"
+                            type="number"
+                            placeholder="30"
+                            value={logMinutes}
+                            onChange={(e) => setLogMinutes(e.target.value)}
+                            className="px-2 py-1 text-xs bg-white dark:bg-slate-900 rounded"
                           />
                         </div>
+                        <FormInput
+                          type="text"
+                          placeholder="What did you work on? (optional)"
+                          value={logNote}
+                          onChange={(e) => setLogNote(e.target.value)}
+                          className="px-2 py-1 text-xs bg-white dark:bg-slate-900 rounded"
+                        />
                         <div className="flex justify-end gap-2 pt-1">
                           <button
                             type="button"
@@ -606,12 +609,13 @@ export function TaskDetailDrawer({
                   <div className="pt-4 space-y-4">
                     {/* Add comment form */}
                     <form onSubmit={handleAddComment} className="flex gap-2">
-                      <input
+                      <FormInput
                         type="text"
+                        containerClassName="flex-1"
                         placeholder="Write a comment or update..."
                         value={commentText}
                         onChange={(e) => setCommentText(e.target.value)}
-                        className="flex-1 px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 dark:text-slate-100"
+                        className="text-xs"
                       />
                       <button
                         type="submit"

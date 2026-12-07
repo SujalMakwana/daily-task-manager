@@ -5,9 +5,11 @@ import { AppShell } from "@/components/layout/app-shell";
 import { ModuleWithStats, ClientWithStats } from "@/lib/types";
 import { formatMinutes } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
+import { useModalClose } from "@/lib/use-modal-close";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import MultiSelect from "@/components/ui/multi-select";
 import SingleSelect from "@/components/ui/single-select";
+import { FormInput, FormTextarea } from "@/components/ui/form-field";
 import {
   Layers,
   Plus,
@@ -30,6 +32,7 @@ export default function ModulesPage() {
   const [selectedClientFilter, setSelectedClientFilter] = useState("ALL");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [moduleToEdit, setModuleToEdit] = useState<ModuleWithStats | null>(null);
+  const { handleBackdropMouseDown } = useModalClose(isModalOpen, () => setIsModalOpen(false));
 
   // Form states
   const [name, setName] = useState("");
@@ -287,16 +290,15 @@ export default function ModulesPage() {
 
         {/* Filter bar */}
         <div className="flex flex-col sm:flex-row items-center gap-3">
-          <div className="flex-1 w-full max-w-md relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search modules by name, description..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500"
-            />
-          </div>
+          <FormInput
+            type="text"
+            containerClassName="flex-1 w-full max-w-md"
+            leftIcon={<Search className="w-4 h-4" />}
+            placeholder="Search modules by name, description..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800"
+          />
 
           <div className="w-full sm:w-64">
             <SingleSelect
@@ -412,7 +414,10 @@ export default function ModulesPage() {
 
         {/* Modal */}
         {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div
+            onMouseDown={handleBackdropMouseDown}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
+          >
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
               <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
                 <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -445,45 +450,32 @@ export default function ModulesPage() {
 
                 {moduleToEdit ? (
                   <>
-                    <div>
-                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Module Code
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="Auto (MOD-001)"
-                        value={moduleCode}
-                        onChange={(e) => setModuleCode(e.target.value)}
-                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-slate-100 font-mono uppercase"
-                      />
-                    </div>
+                    <FormInput
+                      label="Module Code"
+                      type="text"
+                      placeholder="Auto (MOD-001)"
+                      value={moduleCode}
+                      onChange={(e) => setModuleCode(e.target.value)}
+                      className="font-mono uppercase"
+                    />
 
-                    <div>
-                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Module Name <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g. Authentication & SSO"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-slate-100"
-                      />
-                    </div>
+                    <FormInput
+                      label="Module Name"
+                      required
+                      type="text"
+                      placeholder="e.g. Authentication & SSO"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                    />
 
-                    <div>
-                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Description / Scope
-                      </label>
-                      <textarea
-                        rows={3}
-                        placeholder="Brief description of features in this module..."
-                        value={description}
-                        onChange={(e) => setDescription(e.target.value)}
-                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-slate-100 resize-none"
-                      />
-                    </div>
+                    <FormTextarea
+                      label="Description / Scope"
+                      rows={3}
+                      placeholder="Brief description of features in this module..."
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      className="resize-none"
+                    />
                   </>
                 ) : (
                   <div className="space-y-3">
@@ -512,9 +504,10 @@ export default function ModulesPage() {
                           className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2"
                         >
                           <div className="flex items-center gap-2">
-                            <input
+                            <FormInput
                               type="text"
                               required={idx === 0}
+                              containerClassName="flex-1"
                               placeholder="Module Name(s), e.g. CRM, Dashboard"
                               value={row.name}
                               onChange={(e) => {
@@ -523,10 +516,11 @@ export default function ModulesPage() {
                                   prev.map((r, i) => (i === idx ? { ...r, name: val } : r))
                                 );
                               }}
-                              className="flex-1 px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md focus:ring-2 focus:ring-blue-500 dark:text-slate-100"
+                              className="px-2.5 py-1.5 text-xs bg-white dark:bg-slate-900 rounded-md"
                             />
-                            <input
+                            <FormInput
                               type="text"
+                              containerClassName="w-24"
                               placeholder="Code (Auto)"
                               value={row.moduleCode}
                               onChange={(e) => {
@@ -535,7 +529,7 @@ export default function ModulesPage() {
                                   prev.map((r, i) => (i === idx ? { ...r, moduleCode: val } : r))
                                 );
                               }}
-                              className="w-24 px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md focus:ring-2 focus:ring-blue-500 dark:text-slate-100 font-mono uppercase"
+                              className="px-2.5 py-1.5 text-xs bg-white dark:bg-slate-900 rounded-md font-mono uppercase"
                             />
                             {moduleRows.length > 1 && (
                               <button
@@ -550,7 +544,7 @@ export default function ModulesPage() {
                               </button>
                             )}
                           </div>
-                          <input
+                          <FormInput
                             type="text"
                             placeholder="Optional description / scope..."
                             value={row.description}
@@ -560,7 +554,7 @@ export default function ModulesPage() {
                                 prev.map((r, i) => (i === idx ? { ...r, description: val } : r))
                               );
                             }}
-                            className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md focus:ring-2 focus:ring-blue-500 dark:text-slate-100 text-[11px]"
+                            className="px-2.5 py-1.5 text-[11px] bg-white dark:bg-slate-900 rounded-md"
                           />
                         </div>
                       ))}

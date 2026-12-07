@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { useTheme } from "@/components/theme-provider";
 import { useToast } from "@/components/ui/toast";
+import { FormInput } from "@/components/ui/form-field";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import SingleSelect from "@/components/ui/single-select";
 import { SessionUser } from "@/lib/types";
@@ -331,30 +332,20 @@ export default function SettingsPage() {
                 </div>
 
                 <form onSubmit={handleUpdateProfile} className="space-y-4 max-w-lg text-xs">
-                  <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Display Name
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm dark:text-slate-100"
-                    />
-                  </div>
+                  <FormInput
+                    label="Display Name"
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
 
-                  <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Email Address (Read-only)
-                    </label>
-                    <input
-                      type="email"
-                      disabled
-                      value={user?.email || ""}
-                      className="w-full px-3 py-2 bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 rounded-lg text-sm text-slate-500 cursor-not-allowed"
-                    />
-                  </div>
+                  <FormInput
+                    label="Email Address (Read-only)"
+                    type="email"
+                    disabled
+                    value={user?.email || ""}
+                  />
 
                   <div className="flex items-center gap-2 text-xs pt-1">
                     <span className="font-semibold text-slate-500">Workspace Role:</span>
@@ -396,48 +387,33 @@ export default function SettingsPage() {
                 </div>
 
                 <form onSubmit={handleUpdatePassword} className="space-y-4 max-w-lg text-xs">
-                  <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Current Password
-                    </label>
-                    <input
-                      type="password"
-                      required
-                      value={currentPassword}
-                      onChange={(e) => setCurrentPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm dark:text-slate-100"
-                    />
-                  </div>
+                  <FormInput
+                    label="Current Password"
+                    type="password"
+                    required
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="••••••••"
+                  />
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        New Password
-                      </label>
-                      <input
-                        type="password"
-                        required
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="Min 6 characters"
-                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm dark:text-slate-100"
-                      />
-                    </div>
+                    <FormInput
+                      label="New Password"
+                      type="password"
+                      required
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Min 6 characters"
+                    />
 
-                    <div>
-                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                        Confirm New Password
-                      </label>
-                      <input
-                        type="password"
-                        required
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                        placeholder="Repeat new password"
-                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm dark:text-slate-100"
-                      />
-                    </div>
+                    <FormInput
+                      label="Confirm New Password"
+                      type="password"
+                      required
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Repeat new password"
+                    />
                   </div>
 
                   <button

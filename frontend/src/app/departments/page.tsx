@@ -3,9 +3,11 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { useToast } from "@/components/ui/toast";
+import { useModalClose } from "@/lib/use-modal-close";
 import { DepartmentItem, SafeUser } from "@/lib/types";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import SingleSelect from "@/components/ui/single-select";
+import { FormInput, FormTextarea } from "@/components/ui/form-field";
 import { Network, Plus, Edit2, Trash2, Users, Calendar, Loader2, X } from "lucide-react";
 
 const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -17,6 +19,7 @@ export default function DepartmentsPage() {
   const [loading, setLoading] = useState(true);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const { handleBackdropMouseDown } = useModalClose(isModalOpen, () => setIsModalOpen(false));
   const [editing, setEditing] = useState<DepartmentItem | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -218,7 +221,10 @@ export default function DepartmentsPage() {
         )}
 
         {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div
+            onMouseDown={handleBackdropMouseDown}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          >
             <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl overflow-hidden">
               <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
                 <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -230,26 +236,21 @@ export default function DepartmentsPage() {
               </div>
 
               <form onSubmit={handleSave} className="p-5 space-y-4 text-xs">
-                <div>
-                  <label className="block font-semibold mb-1">Department Name *</label>
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Engineering, QA, Operations"
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold mb-1">Description</label>
-                  <textarea
-                    rows={2}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm resize-none"
-                  />
-                </div>
+                <FormInput
+                  label="Department Name"
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Engineering, QA, Operations"
+                />
+                <FormTextarea
+                  label="Description"
+                  rows={2}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="resize-none"
+                />
                 <div>
                   <label className="block font-semibold mb-1">Department Lead / Manager</label>
                   <SingleSelect

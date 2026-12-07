@@ -3,10 +3,8 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
-import { TaskTable } from "@/components/tasks/task-table";
 import {
   TaskKanban,
-  BoardViewSettings,
   DEFAULT_BOARD_SETTINGS,
 } from "@/components/tasks/task-kanban";
 import { TaskModal } from "@/components/tasks/task-modal";
@@ -25,11 +23,9 @@ import {
 import { ThemedDatePicker } from "@/components/ui/date-picker";
 import MultiSelect from "@/components/ui/multi-select";
 import SingleSelect from "@/components/ui/single-select";
-import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { FormInput } from "@/components/ui/form-field";
 import { useToast } from "@/components/ui/toast";
 import {
-  KanbanSquare,
-  Table as TableIcon,
   Plus,
   Filter,
   X,
@@ -40,8 +36,6 @@ import {
   Layers,
   Briefcase,
   Loader2,
-  RefreshCw,
-  SlidersHorizontal,
 } from "lucide-react";
 
 import { Suspense } from "react";
@@ -51,9 +45,7 @@ function TasksPageContent() {
   const urlSearch = searchParams.get("search") || "";
   const urlProjectId = searchParams.get("projectId") || "";
 
-  const [viewMode, setViewMode] = useState<"table" | "kanban">("kanban");
   const [tasks, setTasks] = useState<TaskWithRelations[]>([]);
-  const [dailyTotals, setDailyTotals] = useState<Record<string, number>>({});
   const [clients, setClients] = useState<Client[]>([]);
   const [projectClients, setProjectClients] = useState<Client[]>([]);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
@@ -76,43 +68,13 @@ function TasksPageContent() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
-  // Board View Settings (persisted in localStorage)
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [boardSettings, setBoardSettings] = useState<BoardViewSettings>(DEFAULT_BOARD_SETTINGS);
-
   // Modals & Drawer
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [initialModalStatus, setInitialModalStatus] = useState<TaskStatus>("Pending");
   const [taskToEdit, setTaskToEdit] = useState<TaskWithRelations | null>(null);
   const [detailTaskId, setDetailTaskId] = useState<number | null>(null);
-  const [taskToDelete, setTaskToDelete] = useState<TaskWithRelations | null>(null);
-  const [deletingTask, setDeletingTask] = useState(false);
 
   const { success, error } = useToast();
-
-  // Load persisted board view settings
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("flowboard_view_settings");
-      if (saved) {
-        setBoardSettings({ ...DEFAULT_BOARD_SETTINGS, ...JSON.parse(saved) });
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  const updateBoardSetting = <K extends keyof BoardViewSettings>(key: K, val: BoardViewSettings[K]) => {
-    setBoardSettings((prev) => {
-      const next = { ...prev, [key]: val };
-      try {
-        localStorage.setItem("flowboard_view_settings", JSON.stringify(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  };
 
   // Load projects, clients, modules, and users once
   useEffect(() => {
@@ -211,7 +173,6 @@ function TasksPageContent() {
       if (res.ok) {
         const data = await res.json();
         setTasks(data.tasks || []);
-        setDailyTotals(data.dailyTotals || {});
       }
     } catch {
       error("Error", "Failed to fetch tasks");
@@ -245,33 +206,6 @@ function TasksPageContent() {
     setDateTo("");
   };
 
-  const handleQuickFieldUpdate = async (
-    taskId: number,
-    updates: Partial<{
-      clientId: number | string;
-      moduleId: number | string | null;
-      deploy: string | null;
-      status: TaskStatus;
-      totalMinutes: number;
-    }>
-  ) => {
-    try {
-      const res = await fetch(`/api/tasks/${taskId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updates),
-      });
-      if (res.ok) {
-        success("Updated", "Task row updated");
-        fetchTasks();
-      } else {
-        error("Error", "Could not update task");
-      }
-    } catch {
-      error("Error", "Could not update task");
-    }
-  };
-
   const handleStatusChange = async (taskId: number | string, newStatus: TaskStatus) => {
     setUpdatingTaskId(taskId);
     try {
@@ -303,29 +237,6 @@ function TasksPageContent() {
       error("Error", "Could not update status");
     } finally {
       setUpdatingTaskId(null);
-    }
-  };
-
-  const handleDeleteTask = (task: TaskWithRelations) => {
-    setTaskToDelete(task);
-  };
-
-  const confirmDeleteTask = async () => {
-    if (!taskToDelete) return;
-    setDeletingTask(true);
-    try {
-      const res = await fetch(`/api/tasks/${taskToDelete.id}`, { method: "DELETE" });
-      if (res.ok) {
-        success("Deleted", `Task ${taskToDelete.taskKey} removed.`);
-        setTaskToDelete(null);
-        fetchTasks();
-      } else {
-        error("Error", "Failed to delete task");
-      }
-    } catch {
-      error("Error", "Failed to delete task");
-    } finally {
-      setDeletingTask(false);
     }
   };
 
@@ -385,120 +296,11 @@ function TasksPageContent() {
               </span>
             </div>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-              Manage sprint backlog, track active hours, and switch between Table and Kanban views.
+              Manage sprint backlog and track active hours on the Kanban board.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5">
-            {/* View Mode Toggle */}
-            <div className="flex items-center bg-slate-200 dark:bg-slate-800 p-1 rounded-lg border border-slate-300 dark:border-slate-700">
-              <button
-                onClick={() => setViewMode("kanban")}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
-                  viewMode === "kanban"
-                    ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                }`}
-              >
-                <KanbanSquare className="w-3.5 h-3.5" />
-                <span>Board</span>
-              </button>
-              <button
-                onClick={() => setViewMode("table")}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
-                  viewMode === "table"
-                    ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                }`}
-              >
-                <TableIcon className="w-3.5 h-3.5" />
-                <span>Table</span>
-              </button>
-            </div>
-
-            {/* Refresh Board Button */}
-            <button
-              type="button"
-              onClick={fetchTasks}
-              disabled={loading}
-              title="Refresh Board"
-              className="p-2 inline-flex items-center justify-center shrink-0 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-            </button>
-
-            {/* Board View Settings */}
-            {viewMode === "kanban" && (
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setIsSettingsOpen((v) => !v)}
-                  title="Board View Settings"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold transition-colors cursor-pointer"
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">View</span>
-                </button>
-
-                {isSettingsOpen && (
-                  <div className="absolute right-0 mt-2 w-60 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-3.5 z-40 text-xs space-y-2.5">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                      <span className="font-bold text-slate-800 dark:text-slate-100">
-                        Board View Settings
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setIsSettingsOpen(false)}
-                        className="text-slate-400 hover:text-slate-600 cursor-pointer"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-                    {(
-                      [
-                        ["showTaskId", "Show Task IDs"],
-                        ["showProject", "Show Project Details"],
-                        ["showClientModule", "Show Client & Module"],
-                        ["showAssignee", "Show Assignee"],
-                        ["showDueDate", "Show Due Dates"],
-                      ] as const
-                    ).map(([key, label]) => (
-                      <label key={key} className="flex items-center justify-between cursor-pointer">
-                        <span className="text-slate-600 dark:text-slate-300">{label}</span>
-                        <input
-                          type="checkbox"
-                          checked={boardSettings[key]}
-                          onChange={(e) => updateBoardSetting(key, e.target.checked)}
-                          className="rounded text-indigo-600 focus:ring-indigo-500"
-                        />
-                      </label>
-                    ))}
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-                      <span className="block text-[11px] font-semibold text-slate-500 mb-1.5">
-                        Card Density
-                      </span>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {(["comfortable", "compact"] as const).map((d) => (
-                          <button
-                            key={d}
-                            type="button"
-                            onClick={() => updateBoardSetting("density", d)}
-                            className={`py-1 rounded-md text-[11px] font-semibold capitalize cursor-pointer border ${
-                              boardSettings.density === d
-                                ? "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700"
-                                : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
-                            }`}
-                          >
-                            {d}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
             {/* Add Task Button */}
             <button
               onClick={() => {
@@ -518,16 +320,15 @@ function TasksPageContent() {
         <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2.5">
             {/* Search Input */}
-            <div className="relative sm:col-span-2">
-              <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                placeholder="Search key, title, notes..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500"
-              />
-            </div>
+            <FormInput
+              type="text"
+              containerClassName="sm:col-span-2"
+              leftIcon={<Search className="w-4 h-4" />}
+              placeholder="Search key, title, notes..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="py-1.5 text-xs"
+            />
 
             {/* Project Filter */}
             <div>
@@ -704,27 +505,12 @@ function TasksPageContent() {
           </div>
         </div>
 
-        {/* Main Content: Table or Kanban */}
+        {/* Main Content: Kanban Board */}
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center space-y-3">
             <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
             <p className="text-xs text-slate-400">Loading tasks...</p>
           </div>
-        ) : viewMode === "table" ? (
-          <TaskTable
-            tasks={tasks}
-            clients={clients}
-            modules={modules}
-            dailyTotals={dailyTotals}
-            onTaskClick={(task) => setDetailTaskId(task.id)}
-            onEditTask={(task) => {
-              setTaskToEdit(task);
-              setIsModalOpen(true);
-            }}
-            onDeleteTask={handleDeleteTask}
-            onQuickFieldUpdate={handleQuickFieldUpdate}
-            onTimerToggled={fetchTasks}
-          />
         ) : (
           <TaskKanban
             tasks={tasks}
@@ -736,7 +522,7 @@ function TasksPageContent() {
               setIsModalOpen(true);
             }}
             onTimerToggled={fetchTasks}
-            viewSettings={boardSettings}
+            viewSettings={DEFAULT_BOARD_SETTINGS}
             hasActiveFilters={hasActiveFilters}
             onResetFilters={resetFilters}
             updatingTaskId={updatingTaskId}
@@ -769,18 +555,6 @@ function TasksPageContent() {
             fetchTasks();
           }}
           onTaskUpdated={fetchTasks}
-        />
-
-        {/* Delete Confirmation Modal */}
-        <ConfirmModal
-          isOpen={taskToDelete !== null}
-          onClose={() => setTaskToDelete(null)}
-          onConfirm={confirmDeleteTask}
-          title={`Delete ${taskToDelete?.taskKey || "Task"}`}
-          description={`Are you sure you want to delete "${taskToDelete?.title || ""}"? This action cannot be undone.`}
-          confirmText="Delete Task"
-          variant="danger"
-          loading={deletingTask}
         />
       </div>
     </AppShell>

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { useToast } from "@/components/ui/toast";
+import { useModalClose } from "@/lib/use-modal-close";
 import {
   ProjectItem,
   SafeUser,
@@ -16,6 +17,7 @@ import { ThemedDatePicker } from "@/components/ui/date-picker";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import MultiSelect from "@/components/ui/multi-select";
 import SingleSelect from "@/components/ui/single-select";
+import { FormInput, FormTextarea } from "@/components/ui/form-field";
 import Link from "next/link";
 import {
   FolderKanban,
@@ -53,6 +55,7 @@ export default function ProjectsPage() {
 
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const { handleBackdropMouseDown } = useModalClose(isModalOpen, () => setIsModalOpen(false));
   const [editing, setEditing] = useState<ProjectItem | null>(null);
   const [projectKey, setProjectKey] = useState("");
   const [name, setName] = useState("");
@@ -394,16 +397,15 @@ export default function ProjectsPage() {
 
         {/* Filters */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          <div className="flex-1 max-w-md relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search projects by key, name, or client..."
-              className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
+          <FormInput
+            type="text"
+            containerClassName="flex-1 max-w-md"
+            leftIcon={<Search className="w-4 h-4" />}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search projects by key, name, or client..."
+            className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800"
+          />
           <div className="w-full sm:w-52">
             <SingleSelect
               options={[
@@ -575,7 +577,10 @@ export default function ProjectsPage() {
 
         {/* Create / Edit Project Modal */}
         {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div
+            onMouseDown={handleBackdropMouseDown}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          >
             <div className="w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
               <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 shrink-0">
                 <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -593,39 +598,33 @@ export default function ProjectsPage() {
               <form onSubmit={handleSave} className="flex-1 flex flex-col min-h-0">
                 <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="sm:col-span-2">
-                      <label className="block font-semibold mb-1">Project Name *</label>
-                      <input
-                        type="text"
-                        required
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        placeholder="e.g. Office Management System"
-                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-semibold mb-1">Project Code</label>
-                      <input
-                        type="text"
-                        value={projectKey}
-                        disabled={Boolean(editing && !isAdmin)}
-                        onChange={(e) => setProjectKey(e.target.value)}
-                        placeholder="Auto (PRJ-001)"
-                        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm font-mono uppercase"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block font-semibold mb-1">Project Description</label>
-                    <textarea
-                      rows={2}
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm resize-none"
+                    <FormInput
+                      label="Project Name"
+                      required
+                      type="text"
+                      containerClassName="sm:col-span-2"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g. Office Management System"
+                    />
+                    <FormInput
+                      label="Project Code"
+                      type="text"
+                      value={projectKey}
+                      disabled={Boolean(editing && !isAdmin)}
+                      onChange={(e) => setProjectKey(e.target.value)}
+                      placeholder="Auto (PRJ-001)"
+                      className="font-mono uppercase"
                     />
                   </div>
+
+                  <FormTextarea
+                    label="Project Description"
+                    rows={2}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    className="resize-none"
+                  />
 
                   {/* Multi-Select Clients */}
                   <div className="space-y-2">

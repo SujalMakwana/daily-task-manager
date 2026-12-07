@@ -2,6 +2,7 @@
 
 import React from "react";
 import { AlertTriangle, Trash2, X, Loader2 } from "lucide-react";
+import { useModalClose } from "@/lib/use-modal-close";
 
 interface ConfirmModalProps {
   isOpen: boolean;
@@ -26,6 +27,8 @@ export function ConfirmModal({
   variant = "danger",
   loading = false,
 }: ConfirmModalProps) {
+  const { handleBackdropMouseDown } = useModalClose(isOpen, onClose, loading);
+
   if (!isOpen) return null;
 
   const iconWrapperClass =
@@ -45,7 +48,10 @@ export function ConfirmModal({
   const Icon = variant === "danger" ? Trash2 : AlertTriangle;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+    <div
+      onMouseDown={handleBackdropMouseDown}
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
+    >
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
         <div className="flex items-start justify-between p-5 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-3">

@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { useToast } from "@/components/ui/toast";
+import { useModalClose } from "@/lib/use-modal-close";
+import { FormInput } from "@/components/ui/form-field";
 import {
   EmployeeAssignmentItem,
   SafeUser,
@@ -25,6 +27,7 @@ export default function AssignmentsPage() {
 
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const { handleBackdropMouseDown } = useModalClose(isModalOpen, () => setIsModalOpen(false));
   const [employeeId, setEmployeeId] = useState("");
   const [projectId, setProjectId] = useState("");
   const [projectClients, setProjectClients] = useState<{ id: string; name: string }[]>([]);
@@ -197,16 +200,15 @@ export default function AssignmentsPage() {
           )}
         </div>
 
-        <div className="max-w-md relative">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by employee, project, client, module..."
-            className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg"
-          />
-        </div>
+        <FormInput
+          type="text"
+          containerClassName="max-w-md"
+          leftIcon={<Search className="w-4 h-4" />}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by employee, project, client, module..."
+          className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800"
+        />
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
           {loading ? (
@@ -278,7 +280,10 @@ export default function AssignmentsPage() {
 
         {/* Assign Employee Modal */}
         {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div
+            onMouseDown={handleBackdropMouseDown}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          >
             <div className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl overflow-hidden">
               <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
                 <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">

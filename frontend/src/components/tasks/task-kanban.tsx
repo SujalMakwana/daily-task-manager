@@ -401,17 +401,17 @@ export function TaskKanban({
       {/* Horizontal Scrollable Board Container */}
       <div className="relative w-full max-w-full">
         {canScrollLeft && (
-          <div className="pointer-events-none absolute left-0 top-0 bottom-3 w-8 bg-gradient-to-r from-slate-50/90 dark:from-slate-950/90 to-transparent z-10 rounded-l-2xl" />
+          <div className="xl:hidden pointer-events-none absolute left-0 top-0 bottom-3 w-8 bg-gradient-to-r from-slate-50/90 dark:from-slate-950/90 to-transparent z-10 rounded-l-2xl" />
         )}
         {canScrollRight && (
-          <div className="pointer-events-none absolute right-0 top-0 bottom-3 w-8 bg-gradient-to-l from-slate-50/90 dark:from-slate-950/90 to-transparent z-10 rounded-r-2xl" />
+          <div className="xl:hidden pointer-events-none absolute right-0 top-0 bottom-3 w-8 bg-gradient-to-l from-slate-50/90 dark:from-slate-950/90 to-transparent z-10 rounded-r-2xl" />
         )}
 
         <div
           ref={scrollContainerRef}
           onScroll={updateScrollIndicators}
           onMouseDown={handleBoardMouseDown}
-          className={`flex flex-nowrap gap-4 overflow-x-auto overflow-y-hidden pb-1 pt-0.5 select-none [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${
+          className={`flex flex-nowrap gap-4 overflow-x-auto overflow-y-hidden xl:grid xl:grid-cols-5 xl:overflow-visible pb-1 pt-0.5 select-none [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden ${
             isPanning ? "cursor-grabbing" : "cursor-grab sm:cursor-default"
           }`}
         >
@@ -444,7 +444,7 @@ export function TaskKanban({
                 onDragOver={(e) => handleDragOver(e, col.status)}
                 onDragLeave={() => setDragOverColumn(null)}
                 onDrop={(e) => handleDrop(e, col.status)}
-                className={`w-[276px] min-w-[276px] max-w-[276px] sm:w-[304px] sm:min-w-[304px] sm:max-w-[304px] lg:w-[328px] lg:min-w-[328px] lg:max-w-[328px] shrink-0 flex flex-col rounded-2xl border transition-all h-[calc(100vh-335px)] min-h-[320px] max-h-[640px] snap-start ${
+                className={`w-[276px] min-w-[276px] max-w-[276px] sm:w-[304px] sm:min-w-[304px] sm:max-w-[304px] lg:w-[328px] lg:min-w-[328px] lg:max-w-[328px] xl:w-auto xl:min-w-0 xl:max-w-none shrink-0 flex flex-col rounded-2xl border transition-all h-[calc(100vh-335px)] min-h-[320px] max-h-[640px] snap-start ${
                   isTarget
                     ? `${col.dropBorderClass} shadow-md ring-2 ring-indigo-500/20`
                     : "border-slate-200/90 dark:border-slate-800 bg-slate-100/75 dark:bg-slate-900/65"

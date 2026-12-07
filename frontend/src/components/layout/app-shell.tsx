@@ -14,15 +14,41 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
+interface CachedStats {
+  todayTotalMinutes: number;
+  doneCount: number;
+  totalTasks: number;
+  inProgressCount: number;
+}
+
+// Module-level cache prevents sidebar role icons & stats from flickering during page navigation
+let cachedUser: SessionUser | null = null;
+let cachedStats: CachedStats = {
+  todayTotalMinutes: 0,
+  doneCount: 0,
+  totalTasks: 0,
+  inProgressCount: 0,
+};
+
+export function clearAppShellCache() {
+  cachedUser = null;
+  cachedStats = {
+    todayTotalMinutes: 0,
+    doneCount: 0,
+    totalTasks: 0,
+    inProgressCount: 0,
+  };
+}
+
 export function AppShell({ children }: AppShellProps) {
-  const [user, setUser] = useState<SessionUser | null>(null);
+  const [user, setUser] = useState<SessionUser | null>(() => cachedUser);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [taskToEdit, setTaskToEdit] = useState<TaskWithRelations | null>(null);
   const [detailTaskId, setDetailTaskId] = useState<number | null>(null);
-  const [todayTotalMinutes, setTodayTotalMinutes] = useState<number>(0);
-  const [doneCount, setDoneCount] = useState<number>(0);
-  const [totalTasks, setTotalTasks] = useState<number>(0);
-  const [inProgressCount, setInProgressCount] = useState<number>(0);
+  const [todayTotalMinutes, setTodayTotalMinutes] = useState<number>(() => cachedStats.todayTotalMinutes);
+  const [doneCount, setDoneCount] = useState<number>(() => cachedStats.doneCount);
+  const [totalTasks, setTotalTasks] = useState<number>(() => cachedStats.totalTasks);
+  const [inProgressCount, setInProgressCount] = useState<number>(() => cachedStats.inProgressCount);
   const [refreshKey, setRefreshKey] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -36,15 +62,23 @@ export function AppShell({ children }: AppShellProps) {
 
       if (meRes.ok) {
         const meData = await meRes.json();
-        setUser(meData.user || null);
+        cachedUser = meData.user || null;
+        setUser(cachedUser);
       }
 
       if (repRes.ok) {
         const repData = await repRes.json();
-        setTodayTotalMinutes(repData.summary?.todayMinutes || 0);
-        setDoneCount(repData.summary?.doneCount || 0);
-        setTotalTasks(repData.summary?.totalTasks || 0);
-        setInProgressCount(repData.summary?.inProgressCount || 0);
+        const nextStats: CachedStats = {
+          todayTotalMinutes: repData.summary?.todayMinutes || 0,
+          doneCount: repData.summary?.doneCount || 0,
+          totalTasks: repData.summary?.totalTasks || 0,
+          inProgressCount: repData.summary?.inProgressCount || 0,
+        };
+        cachedStats = nextStats;
+        setTodayTotalMinutes(nextStats.todayTotalMinutes);
+        setDoneCount(nextStats.doneCount);
+        setTotalTasks(nextStats.totalTasks);
+        setInProgressCount(nextStats.inProgressCount);
       }
     } catch {
       // offline or unauth

@@ -5,7 +5,9 @@ import { AppShell } from "@/components/layout/app-shell";
 import { ClientWithStats } from "@/lib/types";
 import { formatMinutes } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
+import { useModalClose } from "@/lib/use-modal-close";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { FormInput, FormTextarea } from "@/components/ui/form-field";
 import {
   Building2,
   Plus,
@@ -28,6 +30,7 @@ export default function ClientsPage() {
   const [search, setSearch] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [clientToEdit, setClientToEdit] = useState<ClientWithStats | null>(null);
+  const { handleBackdropMouseDown } = useModalClose(isModalOpen, () => setIsModalOpen(false));
 
   // Form states
   const [name, setName] = useState("");
@@ -213,16 +216,15 @@ export default function ClientsPage() {
         </div>
 
         {/* Search */}
-        <div className="max-w-md relative">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Search clients by name, company, email..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500"
-          />
-        </div>
+        <FormInput
+          type="text"
+          containerClassName="max-w-md"
+          leftIcon={<Search className="w-4 h-4" />}
+          placeholder="Search clients by name, company, email..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800"
+        />
 
         {/* Client Cards Grid */}
         {loading ? (
@@ -347,7 +349,10 @@ export default function ClientsPage() {
 
         {/* Client Modal */}
         {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div
+            onMouseDown={handleBackdropMouseDown}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
+          >
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
               <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">
                 <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -362,85 +367,56 @@ export default function ClientsPage() {
               </div>
 
               <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Client Name <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Acme Global Solutions"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-slate-100"
-                  />
-                </div>
+                <FormInput
+                  label="Client Name"
+                  required
+                  type="text"
+                  placeholder="e.g. Acme Global Solutions"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
 
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Company Name <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Acme Corp"
-                    value={company}
-                    onChange={(e) => setCompany(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-slate-100"
-                  />
-                </div>
+                <FormInput
+                  label="Company Name"
+                  required
+                  type="text"
+                  placeholder="e.g. Acme Corp"
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value)}
+                />
 
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Email Address
-                  </label>
-                  <input
-                    type="email"
-                    placeholder="contact@acme.org"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-slate-100"
-                  />
-                </div>
+                <FormInput
+                  label="Email Address"
+                  type="email"
+                  placeholder="contact@acme.org"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
 
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Phone Number
-                  </label>
-                  <input
-                    type="tel"
-                    placeholder="+1 (555) 019-2834"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-slate-100"
-                  />
-                </div>
+                <FormInput
+                  label="Phone Number"
+                  type="tel"
+                  placeholder="+1 (555) 019-2834"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                />
 
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Address
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Office address..."
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-slate-100"
-                  />
-                </div>
+                <FormInput
+                  label="Address"
+                  type="text"
+                  placeholder="Office address..."
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                />
 
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Description
-                  </label>
-                  <textarea
-                    rows={2}
-                    placeholder="Client notes or scope..."
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-slate-100 resize-none"
-                  />
-                </div>
+                <FormTextarea
+                  label="Description"
+                  rows={2}
+                  placeholder="Client notes or scope..."
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="resize-none"
+                />
 
                 <div className="flex items-center gap-2 pt-1">
                   <input

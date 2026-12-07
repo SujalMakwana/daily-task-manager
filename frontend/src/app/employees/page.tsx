@@ -3,8 +3,10 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { useToast } from "@/components/ui/toast";
+import { useModalClose } from "@/lib/use-modal-close";
 import { SafeUser, DepartmentItem, SessionUser } from "@/lib/types";
 import SingleSelect from "@/components/ui/single-select";
+import { FormInput } from "@/components/ui/form-field";
 import {
   Users,
   Plus,
@@ -29,6 +31,7 @@ export default function EmployeesPage() {
 
   // Create / Edit modal
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const { handleBackdropMouseDown } = useModalClose(isModalOpen, () => setIsModalOpen(false));
   const [editingUser, setEditingUser] = useState<SafeUser | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -219,16 +222,15 @@ export default function EmployeesPage() {
         </div>
 
         {/* Search */}
-        <div className="max-w-md relative">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, email, department, designation..."
-            className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-        </div>
+        <FormInput
+          type="text"
+          containerClassName="max-w-md"
+          leftIcon={<Search className="w-4 h-4" />}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by name, email, department, designation..."
+          className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800"
+        />
 
         {/* Table */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
@@ -354,7 +356,10 @@ export default function EmployeesPage() {
 
         {/* Create / Edit Modal */}
         {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div
+            onMouseDown={handleBackdropMouseDown}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          >
             <div className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl overflow-hidden">
               <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
                 <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -370,44 +375,33 @@ export default function EmployeesPage() {
 
               <form onSubmit={handleSave} className="p-5 space-y-4 text-xs">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block font-semibold mb-1">Full Name *</label>
-                    <input
-                      type="text"
-                      required
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold mb-1">Email Address *</label>
-                    <input
-                      type="email"
-                      required
-                      disabled={Boolean(editingUser)}
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm disabled:opacity-60"
-                    />
-                  </div>
+                  <FormInput
+                    label="Full Name"
+                    required
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                  <FormInput
+                    label="Email Address"
+                    required
+                    type="email"
+                    disabled={Boolean(editingUser)}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block font-semibold mb-1">
-                      {editingUser ? "Reset Password (optional)" : "Login Password *"}
-                    </label>
-                    <input
-                      type="password"
-                      required={!editingUser}
-                      minLength={6}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder={editingUser ? "Leave blank to keep current" : "Min 6 characters"}
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm"
-                    />
-                  </div>
+                  <FormInput
+                    label={editingUser ? "Reset Password (optional)" : "Login Password"}
+                    required={!editingUser}
+                    type="password"
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={editingUser ? "Leave blank to keep current" : "Min 6 characters"}
+                  />
                   {!editingUser && (
                     <div>
                       <label className="block font-semibold mb-1">Role</label>
@@ -440,16 +434,13 @@ export default function EmployeesPage() {
                       selectStyle="py-2 text-sm"
                     />
                   </div>
-                  <div>
-                    <label className="block font-semibold mb-1">Designation</label>
-                    <input
-                      type="text"
-                      value={designation}
-                      onChange={(e) => setDesignation(e.target.value)}
-                      placeholder="e.g. Software Engineer"
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm"
-                    />
-                  </div>
+                  <FormInput
+                    label="Designation"
+                    type="text"
+                    value={designation}
+                    onChange={(e) => setDesignation(e.target.value)}
+                    placeholder="e.g. Software Engineer"
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -472,16 +463,13 @@ export default function EmployeesPage() {
                       selectStyle="py-2 text-sm"
                     />
                   </div>
-                  <div>
-                    <label className="block font-semibold mb-1">Phone</label>
-                    <input
-                      type="text"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="+91 98..."
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm"
-                    />
-                  </div>
+                  <FormInput
+                    label="Phone"
+                    type="text"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+91 98..."
+                  />
                 </div>
 
                 <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">

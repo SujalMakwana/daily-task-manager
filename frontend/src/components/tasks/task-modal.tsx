@@ -30,6 +30,8 @@ import { getTodayDateString } from "@/lib/utils";
 import { ThemedDatePicker } from "@/components/ui/date-picker";
 import SingleSelect from "@/components/ui/single-select";
 import { useToast } from "@/components/ui/toast";
+import { useModalClose } from "@/lib/use-modal-close";
+import { FormInput, FormTextarea } from "@/components/ui/form-field";
 
 interface TaskModalProps {
   isOpen: boolean;
@@ -42,6 +44,7 @@ interface TaskModalProps {
 export function TaskModal({ isOpen, onClose, onSuccess, taskToEdit, initialStatus }: TaskModalProps) {
   const { success, error } = useToast();
   const [loading, setLoading] = useState(false);
+  const { handleBackdropMouseDown } = useModalClose(isOpen, onClose, loading);
   const [uploading, setUploading] = useState(false);
   const [currentUser, setCurrentUser] = useState<SessionUser | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
@@ -114,14 +117,16 @@ export function TaskModal({ isOpen, onClose, onSuccess, taskToEdit, initialStatu
 
   // STEP 2: When Project changes, load ONLY clients assigned to that project
   useEffect(() => {
-    if (!isOpen) return;
-    if (!projectId) {
+    if (!isOpen || !projectId) {
+      setLoadingClients(false);
       setClients([]);
       setClientsError(null);
-      setClientId("");
-      setModules([]);
-      setModulesError(null);
-      setModuleId("");
+      if (!projectId) {
+        setClientId("");
+        setModules([]);
+        setModulesError(null);
+        setModuleId("");
+      }
       return;
     }
     let active = true;
@@ -157,11 +162,13 @@ export function TaskModal({ isOpen, onClose, onSuccess, taskToEdit, initialStatu
 
   // STEP 4: When Project & Client are selected, load ONLY modules assigned to that client within the project
   useEffect(() => {
-    if (!isOpen) return;
-    if (!projectId || !clientId) {
+    if (!isOpen || !projectId || !clientId) {
+      setLoadingModules(false);
       setModules([]);
       setModulesError(null);
-      setModuleId("");
+      if (!projectId || !clientId) {
+        setModuleId("");
+      }
       return;
     }
     let active = true;
@@ -199,8 +206,12 @@ export function TaskModal({ isOpen, onClose, onSuccess, taskToEdit, initialStatu
 
   // STEP 5: Load eligible employees for selected project (and client/module when selected)
   useEffect(() => {
-    if (!isOpen || !isManagerOrAdmin) return;
+    if (!isOpen || !isManagerOrAdmin) {
+      setLoadingEmployees(false);
+      return;
+    }
     if (!projectId) {
+      setLoadingEmployees(false);
       setEligibleUsers(users);
       return;
     }
@@ -239,6 +250,12 @@ export function TaskModal({ isOpen, onClose, onSuccess, taskToEdit, initialStatu
   useEffect(() => {
     if (!isOpen) {
       initializedKeyRef.current = null;
+      setProjectId("");
+      setClientId("");
+      setModuleId("");
+      setLoadingClients(false);
+      setLoadingModules(false);
+      setLoadingEmployees(false);
       return;
     }
     const openKey = taskToEdit ? `edit:${taskToEdit.id}` : "create";
@@ -403,7 +420,10 @@ export function TaskModal({ isOpen, onClose, onSuccess, taskToEdit, initialStatu
   const isPreset = TIME_PRESET_OPTIONS.some((o) => o.minutes === minutes);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+    <div
+      onMouseDown={handleBackdropMouseDown}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
+    >
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Modal Header */}
         <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200 dark:border-slate-800">
@@ -560,32 +580,23 @@ export function TaskModal({ isOpen, onClose, onSuccess, taskToEdit, initialStatu
           </div>
 
           {/* Task Title & Description */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Task Title <span className="text-rose-500">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              placeholder="Enter concise task title..."
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-slate-100"
-            />
-          </div>
+          <FormInput
+            label="Task Title"
+            required
+            type="text"
+            placeholder="Enter concise task title..."
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Work Summary / Description
-            </label>
-            <textarea
-              rows={2}
-              placeholder="Detailed work description or instructions..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-slate-100 resize-none"
-            />
-          </div>
+          <FormTextarea
+            label="Work Summary / Description"
+            rows={2}
+            placeholder="Detailed work description or instructions..."
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className="resize-none"
+          />
 
           {/* Priority, Status & Module */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -668,19 +679,14 @@ export function TaskModal({ isOpen, onClose, onSuccess, taskToEdit, initialStatu
 
           {/* Estimated Hours, Actual Time & Completion % */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Estimated Hours
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="0.5"
-                value={estimatedHours}
-                onChange={(e) => setEstimatedHours(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-slate-100"
-              />
-            </div>
+            <FormInput
+              label="Estimated Hours"
+              type="number"
+              min="0"
+              step="0.5"
+              value={estimatedHours}
+              onChange={(e) => setEstimatedHours(e.target.value)}
+            />
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
@@ -720,32 +726,24 @@ export function TaskModal({ isOpen, onClose, onSuccess, taskToEdit, initialStatu
 
           {/* Remarks */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Employee Remarks
-              </label>
-              <textarea
-                rows={2}
-                value={employeeRemarks}
-                onChange={(e) => setEmployeeRemarks(e.target.value)}
-                placeholder="Progress notes or blockers..."
-                className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
-              />
-            </div>
+            <FormTextarea
+              label="Employee Remarks"
+              rows={2}
+              value={employeeRemarks}
+              onChange={(e) => setEmployeeRemarks(e.target.value)}
+              placeholder="Progress notes or blockers..."
+              className="resize-none"
+            />
 
             {isManagerOrAdmin && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Manager Comments
-                </label>
-                <textarea
-                  rows={2}
-                  value={managerComments}
-                  onChange={(e) => setManagerComments(e.target.value)}
-                  placeholder="Feedback for employee..."
-                  className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
-                />
-              </div>
+              <FormTextarea
+                label="Manager Comments"
+                rows={2}
+                value={managerComments}
+                onChange={(e) => setManagerComments(e.target.value)}
+                placeholder="Feedback for employee..."
+                className="resize-none"
+              />
             )}
           </div>
 

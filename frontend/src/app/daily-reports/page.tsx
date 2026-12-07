@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { useToast } from "@/components/ui/toast";
+import { useModalClose } from "@/lib/use-modal-close";
+import { FormTextarea } from "@/components/ui/form-field";
 import { DailyReportItem, SafeUser, SessionUser } from "@/lib/types";
 import { getTodayDateString, formatMinutes } from "@/lib/utils";
 import { ThemedDatePicker } from "@/components/ui/date-picker";
@@ -76,6 +78,9 @@ export default function DailyReportsPage() {
 
   // Manager review modal
   const [reviewingReport, setReviewingReport] = useState<DailyReportItem | null>(null);
+  const { handleBackdropMouseDown } = useModalClose(Boolean(reviewingReport), () =>
+    setReviewingReport(null)
+  );
   const [feedbackText, setFeedbackText] = useState("");
   const [savingReview, setSavingReview] = useState(false);
 
@@ -432,30 +437,22 @@ export default function DailyReportsPage() {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                  <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Blockers / Challenges (Optional)
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={challenges}
-                      onChange={(e) => setChallenges(e.target.value)}
-                      placeholder="Any dependencies or blockers faced today..."
-                      className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg resize-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Additional Remarks (Optional)
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={remarks}
-                      onChange={(e) => setRemarks(e.target.value)}
-                      placeholder="General summary or notes for your manager..."
-                      className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg resize-none"
-                    />
-                  </div>
+                  <FormTextarea
+                    label="Blockers / Challenges (Optional)"
+                    rows={2}
+                    value={challenges}
+                    onChange={(e) => setChallenges(e.target.value)}
+                    placeholder="Any dependencies or blockers faced today..."
+                    className="resize-none"
+                  />
+                  <FormTextarea
+                    label="Additional Remarks (Optional)"
+                    rows={2}
+                    value={remarks}
+                    onChange={(e) => setRemarks(e.target.value)}
+                    placeholder="General summary or notes for your manager..."
+                    className="resize-none"
+                  />
                 </div>
 
                 <div className="flex justify-end">
@@ -548,18 +545,20 @@ export default function DailyReportsPage() {
 
         {/* Manager Review Modal */}
         {reviewingReport && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div
+            onMouseDown={handleBackdropMouseDown}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          >
             <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl p-5 space-y-4">
               <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                 Review Report &bull; {reviewingReport.userName} ({reviewingReport.date})
               </h3>
               <form onSubmit={handleSaveReview} className="space-y-4">
-                <textarea
+                <FormTextarea
                   rows={4}
                   value={feedbackText}
                   onChange={(e) => setFeedbackText(e.target.value)}
                   placeholder="Add manager feedback..."
-                  className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg"
                 />
                 <div className="flex justify-end gap-2">
                   <button

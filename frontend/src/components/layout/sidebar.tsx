@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useModalClose } from "@/lib/use-modal-close";
 import {
   LayoutDashboard,
   KanbanSquare,
@@ -42,6 +43,9 @@ interface TooltipState {
   left: number;
 }
 
+// Preserve desktop sidebar collapsed state across client-side page navigations
+let cachedSidebarCollapsed = true;
+
 export function Sidebar({
   userRole,
   todayTotalFormatted = "0m",
@@ -55,7 +59,7 @@ export function Sidebar({
 }: SidebarProps) {
   const pathname = usePathname();
   // Collapsed by default on desktop
-  const [collapsed, setCollapsed] = useState(true);
+  const [collapsed, setCollapsed] = useState(() => cachedSidebarCollapsed);
   const [progressOpen, setProgressOpen] = useState(false);
   const [internalMobileOpen, setInternalMobileOpen] = useState(false);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
@@ -63,6 +67,7 @@ export function Sidebar({
   const mobileOpen = controlledMobileOpen ?? internalMobileOpen;
   const setMobileOpen = onMobileOpenChange ?? setInternalMobileOpen;
   const isExpanded = mobileOpen || !collapsed;
+  useModalClose(mobileOpen, () => setMobileOpen(false));
 
   const showTooltip = (e: React.SyntheticEvent<HTMLElement>, label: string, sublabel?: string) => {
     if (isExpanded) return;
@@ -161,7 +166,11 @@ export function Sidebar({
           type="button"
           onClick={() => {
             hideTooltip();
-            setCollapsed((prev) => !prev);
+            setCollapsed((prev) => {
+              const next = !prev;
+              cachedSidebarCollapsed = next;
+              return next;
+            });
           }}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
@@ -282,6 +291,7 @@ export function Sidebar({
               type="button"
               onClick={() => {
                 hideTooltip();
+                cachedSidebarCollapsed = false;
                 setCollapsed(false);
                 setProgressOpen(true);
               }}

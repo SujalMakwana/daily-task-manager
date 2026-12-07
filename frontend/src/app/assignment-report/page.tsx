@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 import { useToast } from "@/components/ui/toast";
+import { useModalClose } from "@/lib/use-modal-close";
+import { FormInput } from "@/components/ui/form-field";
 import {
   EmployeeAssignmentItem,
   SafeUser,
@@ -48,6 +50,9 @@ export default function AssignmentReportPage() {
     name: string;
     rows: EmployeeAssignmentItem[];
   } | null>(null);
+  const { handleBackdropMouseDown } = useModalClose(Boolean(selectedEmployee), () =>
+    setSelectedEmployee(null)
+  );
 
   useEffect(() => {
     Promise.all([
@@ -218,16 +223,14 @@ export default function AssignmentReportPage() {
 
         {/* Filters */}
         <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 print:hidden">
-          <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search employee, project, client..."
-              className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg"
-            />
-          </div>
+          <FormInput
+            type="text"
+            leftIcon={<Search className="w-4 h-4" />}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search employee, project, client..."
+            className="py-1.5 text-xs"
+          />
           <SingleSelect
             options={[
               { value: "ALL", label: "All Departments" },
@@ -387,7 +390,10 @@ export default function AssignmentReportPage() {
 
         {/* Employee Summary Modal */}
         {selectedEmployee && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div
+            onMouseDown={handleBackdropMouseDown}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          >
             <div className="w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
               <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
                 <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
